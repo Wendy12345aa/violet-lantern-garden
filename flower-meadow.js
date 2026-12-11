@@ -26,25 +26,25 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     winter:{palette:['#869bce','#a094cd','#758cb9','#ad9bd5','#8cadd1','#b2a4d7'],ground:'#c4d2e2',top:'#8c9fbf',horizon:'#d8e0ec',low:'#c1cfdf',growth:.44}
   };
   let season='spring',isNight=false,timeOfDay='day';const growth={value:1},farA={value:new T.Color()},farB={value:new T.Color()};
-  const radius=mobile?2:3,count=mobile?112:256,tileCount=(radius*2+1)**2,time={value:0},petXZ={value:new T.Vector2()},palette=['#baa5e0','#a58ad1','#d3a5ce','#edc4d4','#f3e9df','#dbc7ef'].map(c=>new T.Color(c));
+  const radius=mobile?2:3,count=mobile?112:256,tileCount=(radius*2+1)**2,time={value:0},petXZ={value:new T.Vector2()},wind={value:1},palette=['#baa5e0','#a58ad1','#d3a5ce','#edc4d4','#f3e9df','#dbc7ef'].map(c=>new T.Color(c));
   const geometry=flowerGeometry(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
-    shader.uniforms.uMeadowTime=time;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
+    shader.uniforms.uMeadowTime=time;shader.uniforms.uWind=wind;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
-      uniform float uMeadowTime;uniform float uGrowth;uniform vec2 uPetXZ;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
+      uniform float uMeadowTime;uniform float uWind;uniform float uGrowth;uniform vec2 uPetXZ;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       vBloomColor=aBloomColor;vPetal=aPetal;
       vec2 rootXZ=modelMatrix[3].xz+instanceMatrix[3].xz;
       float bend=pow(clamp(position.y/.54,0.,1.),2.);
       float breeze=sin(uMeadowTime*1.25+rootXZ.x*.58+rootXZ.y*.29)*.037+sin(uMeadowTime*.7+rootXZ.y*.87)*.018;
-      transformed.y*=uGrowth;transformed.x+=breeze*bend;transformed.z+=breeze*.42*bend;
+      transformed.y*=uGrowth;transformed.x+=breeze*bend*uWind;transformed.z+=breeze*.42*bend*uWind;
       vec2 away=rootXZ-uPetXZ;float clearance=1.-smoothstep(.32,.92,length(away));
       transformed.y*=1.-clearance*.78;transformed.xz+=normalize(away+vec2(.001))*clearance*.12*bend;
       float placeClear=max(1.-smoothstep(2.8,3.2,distance(rootXZ,vec2(-8.,-8.))),1.-smoothstep(4.35,4.7,distance(rootXZ,vec2(9.,-7.))));
       placeClear=max(placeClear,1.-smoothstep(2.6,3.,distance(rootXZ,vec2(0.,11.))));transformed.y*=1.-placeClear*.995;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBloomColor;varying float vPetal;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vBloomColor,vPetal);');
   };
-  material.customProgramCacheKey=()=> 'flower-meadow-wind-v1';
+  material.customProgramCacheKey=()=> 'flower-meadow-wind-v2';
   const pool=[],tiles=new Map(),dummy=new T.Object3D(),columns=Math.ceil(Math.sqrt(count));let currentX=Infinity,currentZ=Infinity,generation=0;
   for(let n=0;n<tileCount;n++){
     const geo=geometry.clone(),bloom=new T.InstancedBufferAttribute(new Float32Array(count*3),3);geo.setAttribute('aBloomColor',bloom);
@@ -134,5 +134,5 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   }
   update(new T.Vector3(),0);
   setSeason('spring');
-  return {update,setNight,setSeason,setTimeOfDay,stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
+  return {update,setNight,setSeason,setTimeOfDay,setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
 }

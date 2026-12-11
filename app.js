@@ -1,16 +1,21 @@
 import * as T from './three.module.js';
+import {createGardenMemory} from './garden-memory.js';
+import {localSceneLines} from './local-dialogue.js';
+import {createGardenWeather} from './garden-weather.js';
+import {createPhotoCapture,photoFilename} from './photo-mode.js';
+import {stabilizeWristClips} from './wrist-motion.js';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
-import {createFlowerMeadow} from './flower-meadow.js?rev=soft-horizon';
+import {createFlowerMeadow} from './flower-meadow.js?rev=weather-wind';
 import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=seat-dialogue-v1';
 import {createRestPose} from './rest-pose.js?rev=seat-dialogue-v1';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js';
 import {seatPosition} from './seat-transition.js';
 import {createSeasonMusic} from './season-music.js?rev=default-play';
 import {createConversationPose,replyChoices} from './conversation.js';
-import {createDialogue} from './companion-dialogue.js?rev=expanded-lines';
+import {createDialogue} from './companion-dialogue.js?rev=comic-extras';
 import {DIALOGUE_ENDPOINT} from './dialogue-config.js?rev=gemini-connected';
-const $=id=>document.getElementById(id);let renderer;
+const $=id=>document.getElementById(id);let renderer,photoMode=false;
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
 let musicEnabled=false,musicBusy=false,musicWanted=true;
 const music=createSeasonMusic({onChange:on=>{musicEnabled=on;$('music-toggle').setAttribute('aria-pressed',String(on));$('music-toggle').textContent=on?'背景音乐':musicWanted?'音乐待播放':'背景音乐';}});
@@ -34,8 +39,12 @@ const mat=(color,metalness=0)=>new T.MeshStandardMaterial({color,roughness:.72,m
 function mesh(geo,m,parent,x=0,y=0,z=0){const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o;}function ball(parent,m,x,y,z,sx,sy,sz){const o=mesh(new T.SphereGeometry(1,24,16),m,parent,x,y,z);o.scale.set(sx,sy,sz);return o;}
 const flowers=createFlowerMeadow(scene,{mobile:matchMedia('(max-width:650px)').matches});
 const garden=createGardenPlaces(scene);
+const weather=createGardenWeather(scene,{mobile:matchMedia('(max-width:650px)').matches,onChange:()=>{}});
 let visit=null,autoTour=false,tourIndex=0,restAmount=0,applyRestPose=null,seatingActive=false,pendingVisit=null,pendingMove=null;
 let dialogueStorage;try{dialogueStorage=localStorage;}catch{}
+const memory=createGardenMemory(dialogueStorage);
+let welcomeAt=Infinity;
+$('memory-reset').onclick=()=>{memory.clear();$('memory-note').textContent='记忆已清除';showSpeech('好，我们从今天重新认识。',{offerReplies:false});};
 let speechTimer,speechHead=null,conversationPose=null,speechPauseUntil=0;
 const speechPoint=new T.Vector3();
 function positionSpeech(){
@@ -46,7 +55,7 @@ function positionSpeech(){
  const half=bubble.offsetWidth/2+12,left=T.MathUtils.clamp(x,half,innerWidth-half);bubble.style.left=left+'px';bubble.style.top=Math.max(bubble.offsetHeight+16,y)+'px';bubble.style.setProperty('--tail-offset',T.MathUtils.clamp(x-left,-bubble.offsetWidth/2+18,bubble.offsetWidth/2-18)+'px');
 }
 function showSpeech(line,{offerReplies=true,pause=true}={}){
- if(document.hidden||selectedModel!=='rigged')return;
+ if(document.hidden||photoMode||selectedModel!=='rigged')return;
  const bubble=$('companion-speech');$('speech-text').textContent=line;bubble.hidden=false;
  const replies=$('speech-replies');replies.replaceChildren();
  if(offerReplies)for(const choice of replyChoices(dialogueContext().place)){
@@ -63,7 +72,7 @@ function respondToSpeech(choice){
  }else if(choice.id==='rest'&&visit?.stage==='interact'&&visit.place.id==='pavilion')visit.until=t+15;
  else{cancelVisit();requestVisit(choice.id==='lake'?'lake':'pavilion');}
 }
-const dialogue=createDialogue({storage:dialogueStorage,endpoint:DIALOGUE_ENDPOINT,show:line=>showSpeech(line)});
+const dialogue=createDialogue({storage:dialogueStorage,endpoint:DIALOGUE_ENDPOINT,extraLines:context=>[...localSceneLines({...context,weather:weather.state().current}),...memory.lines(context)],show:line=>showSpeech(line)});
 let dialogueEnabled=true;try{dialogueEnabled=dialogueStorage?.getItem('violet-dialogue-enabled')!=='false';}catch{}
 let manualSpeechPending=false;
 function dialogueContext(){return {season,period,place:visit?.stage==='interact'?visit.place.id:GARDEN_PLACES.find(p=>Math.hypot(pet.position.x-p.x,pet.position.z-p.z)<p.radius+1)?.id||'meadow'};}
@@ -97,9 +106,9 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   const model=gltf.scene;model.traverse(o=>{if(o.isMesh){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){material.color.set('#ffffff');}o.castShadow=true;o.receiveShadow=false;}});
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),scale=2.3/size.y;
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);riggedModel.add(model);model.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))speechHead=o;});conversationPose=createConversationPose(model);applyRestPose=createRestPose(model,{seatOrigin:new T.Vector3(-8,.77,-7.85)});
-  runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);for(const source of gltf.animations){const clip=source.clone();for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
+  runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);for(const clip of stabilizeWristClips(gltf.animations)){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
-  skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
+  skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
 },undefined,error=>{console.error('Rigged GLB load failed',error);rigFailed=true;selectModel();});
 new GLTFLoader().load('./violet-blossom.glb',gltf=>{
   const model=gltf.scene;
@@ -118,18 +127,21 @@ function applyEnvironment(){
  ambient.color.set(night?'#a3b5f2':period==='dawn'?'#e5c9ec':period==='sunset'?'#ead0dc':'#e6e6ff');ambient.groundColor.set(night?'#354258':'#596a4d');ambient.intensity=night?.9:period==='day'?2.1:1.6;
  sun.color.set(night?'#bacdfc':period==='dawn'?'#ffb6a5':period==='sunset'?'#ffb376':'#ffe7ce');sun.intensity=night?1.15:period==='day'?2.3:1.7;
  faceFill.color.set(night?'#c9d6ff':'#ffeee2');faceFill.intensity=night?.75:.65;renderer.toneMappingExposure=night?1.05:.95;
- flowers.setTimeOfDay(period);garden.environment(night,season,period);
+ flowers.setTimeOfDay(period);garden.environment(night,season,period);weather.environment(season,night);
 }
 function chooseSeason(value){if(!flowers.setSeason(value))return;season=value;music.setSeason(value);$('season').value=value;document.documentElement.dataset.season=value;applyEnvironment();try{localStorage.setItem('violet-meadow-season',value);}catch{}}
 function choosePeriod(value){if(!['dawn','day','sunset','night'].includes(value))return;period=value;applyEnvironment();try{localStorage.setItem('violet-meadow-period',value);}catch{}}
-$('season').onchange=()=>chooseSeason($('season').value);$('night').onchange=()=>choosePeriod($('night').value);
+$('season').onchange=()=>{memory.rememberSeason($('season').value);chooseSeason($('season').value);};$('night').onchange=()=>choosePeriod($('night').value);
 const environmentQuery=new URLSearchParams(location.search);let savedSeason=environmentQuery.get('season'),savedPeriod=environmentQuery.get('period');
 try{savedSeason??=localStorage.getItem('violet-meadow-season');savedPeriod??=environmentQuery.has('night')?(environmentQuery.get('night')==='1'?'night':'day'):localStorage.getItem('violet-meadow-period')||(localStorage.getItem('violet-meadow-night')==='true'?'night':'day');}catch{}
 chooseSeason(savedSeason||'spring');choosePeriod(savedPeriod||'day');
+$('weather').onchange=()=>{weather.setMode($('weather').value);try{localStorage.setItem('violet-weather',$('weather').value);}catch{}};
+try{const savedWeather=localStorage.getItem('violet-weather');if(weather.setMode(savedWeather))$('weather').value=savedWeather;}catch{}
+
 
 const ring=mesh(new T.TorusGeometry(.27,.018,8,40),new T.MeshBasicMaterial({color:'#e4c480'}),scene,0,.035,0);ring.rotation.x=Math.PI/2;ring.visible=false;
 const fullDistance=()=>innerWidth<650?4.8:6.3;
-let route=[];let target=new T.Vector3(),angle=.23,elevation=.18,distance=fullDistance(),follow=true,roam=true,portrait=false,nextRoam=0,jumpStart=-10;const keys=new Set(),clock=new T.Clock();let t=0;const center=new T.Vector3(0,1.15,0),viewAnchor=new T.Vector3(0,1.15,0),ray=new T.Raycaster(),pointer=new T.Vector2();
+let route=[];let target=new T.Vector3(),angle=.23,elevation=.18,distance=fullDistance(),follow=true,roam=true,portrait=false,nextRoam=0,jumpStart=-10;const keys=new Set(),clock=new T.Clock();let t=0,atmosphereTime=0;const center=new T.Vector3(0,1.15,0),viewAnchor=new T.Vector3(0,1.15,0),ray=new T.Raycaster(),pointer=new T.Vector2();
 function moveTo(v,manual=false){if(manual){speechPauseUntil=0;cancelVisit();}gesture=null;if(seatingActive){pendingMove=v.clone();return;}target.copy(v);const displacement=target.clone().sub(pet.position).setY(0);if(displacement.length()>24)target.copy(pet.position).add(displacement.setLength(24));target.y=0;keepOutsideGarden(target,pet.position);route=planGardenRoute(pet.position,target);ring.position.set(target.x,.035,target.z);ring.visible=true;}
 function toggle(id,on){$(id).setAttribute('aria-pressed',String(on));}function jump(){if(selectedModel==='rigged'){playGesture('HappyJump');return;}if(t-jumpStart>.85)jumpStart=t;}
 $('run').onclick=()=>{if(!rigReady||selectedModel!=='rigged')return;runMode=!runMode;toggle('run',runMode);if(runMode){gesture=null;portrait=false;toggle('portrait',false);follow=true;toggle('follow',true);distance=fullDistance();elevation=.18;roam=true;toggle('roam',true);nextRoam=0;}};
@@ -146,6 +158,7 @@ function requestVisit(id){
 function interact(place){
  if(!rigReady||selectedModel!=='rigged')return;
  if(pet.position.distanceTo(new T.Vector3(...place.dock))>.12){requestVisit(place.id);return;}
+ memory.rememberPlace(place.id);
  if(place.id==='pavilion'){pet.position.x=place.dock[0];pet.position.z=place.dock[2];}target.copy(pet.position);route=[];roam=false;toggle('roam',false);runMode=false;toggle('run',false);visit={place,stage:'interact',until:t+(place.id==='pavilion'?10:7)};
  gesture=place.id==='lantern'?'Wave':place.id==='lake'?'Nod':null;setAction(gesture||'IdleBreathing',true);
  if(place.id==='lantern')garden.lightLanterns(t);$('place-hint').textContent=place.name+' · '+place.verb;
@@ -157,10 +170,10 @@ toggle('roam',true);
 for(const id of ['roam','run','reset','model'])$(id).addEventListener(id==='model'?'change':'click',()=>cancelVisit());
 function updateVisit(dt,moving){
  const pavilion=GARDEN_PLACES[0],platformDistance=Math.hypot(pet.position.x-pavilion.x,pet.position.z-pavilion.z);if(selectedModel!=='prototype')body.position.y=.13*(1-T.MathUtils.smoothstep(platformDistance,2.55,2.85));
- if(visit?.stage==='travel'&&!moving)interact(visit.place);
+ if(!photoMode&&visit?.stage==='travel'&&!moving)interact(visit.place);
  if(visit?.stage==='interact'){
   const desired=visit.place.facing;pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*4);
-  if(t>visit.until){visit=null;gesture=null;if(autoTour)requestVisit(GARDEN_PLACES[tourIndex++%GARDEN_PLACES.length].id);}
+  if(!photoMode&&t>visit.until){visit=null;gesture=null;if(autoTour)requestVisit(GARDEN_PLACES[tourIndex++%GARDEN_PLACES.length].id);}
  }
  const sitting=visit?.stage==='interact'&&visit.place.id==='pavilion'&&Math.abs(Math.atan2(Math.sin(visit.place.facing-pet.rotation.y),Math.cos(visit.place.facing-pet.rotation.y)))<.1;
  if(sitting)seatingActive=true;
@@ -179,26 +192,37 @@ function updateVisit(dt,moving){
  if(!visit)$('place-hint').textContent=nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
  garden.update(t);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';
- void dialogue.tick(dialogueContext(),{visible:!document.hidden,ready:rigReady&&selectedModel==='rigged'});
+ if(!photoMode&&rigReady&&t>=welcomeAt){welcomeAt=Infinity;showSpeech(memory.greeting());}
+ void dialogue.tick(dialogueContext(),{visible:!document.hidden&&!photoMode,ready:rigReady&&selectedModel==='rigged'});
 }
 
-let start=null,last=null,dragged=false;const canvas=renderer.domElement;canvas.onpointerdown=e=>{start=last={x:e.clientX,y:e.clientY};dragged=false;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)dragged=true;if(dragged){angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);}last={x:e.clientX,y:e.clientY};};canvas.onpointerup=e=>{if(start&&!dragged){const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true);}}start=null;};canvas.onpointercancel=()=>start=null;canvas.onwheel=e=>{if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};
-window.onkeydown=e=>{if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>keys.clear();
+const photoCapture=createPhotoCapture(renderer.domElement);
+function setPhotoMode(on){photoMode=on;document.body.classList.toggle('photo-mode',on);$('photo-tools').hidden=!on;keys.clear();if(on){showControls(false);$('companion-speech').hidden=true;$('photo-zoom').value=distance;$('photo-exit').focus();}else{$('photo-open').focus();}}
+$('photo-open').onclick=()=>setPhotoMode(true);$('photo-exit').onclick=()=>setPhotoMode(false);
+$('photo-zoom').oninput=()=>distance=Number($('photo-zoom').value);
+$('photo-save').onclick=async()=>{
+ $('photo-save').disabled=true;$('photo-status').textContent='';
+ try{const blob=await photoCapture.request(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=photoFilename(season);link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('photo-status').textContent='照片已保存';}
+ catch{$('photo-status').textContent='保存失败，请重试';}finally{$('photo-save').disabled=false;}
+};
+document.addEventListener('keydown',event=>{if(photoMode&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setPhotoMode(false);}});
+let start=null,last=null,dragged=false;const canvas=renderer.domElement;canvas.onpointerdown=e=>{start=last={x:e.clientX,y:e.clientY};dragged=false;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)dragged=true;if(dragged){angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);}last={x:e.clientX,y:e.clientY};};canvas.onpointerup=e=>{if(start&&!dragged&&!photoMode){const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true);}}start=null;};canvas.onpointercancel=()=>start=null;canvas.onwheel=e=>{if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};
+window.onkeydown=e=>{if(photoMode)return;if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>keys.clear();
 let viewTop=0,viewHeight=innerHeight,cameraFraming=1;
 function resize(){const narrow=innerWidth<650,wide=innerWidth>=1100,height=Math.max(360,innerHeight);viewTop=wide?0:narrow?118:70;const bottom=62;viewHeight=Math.max(100,height-viewTop-bottom);cameraFraming=Math.max(1,height/viewHeight*.88);camera.aspect=innerWidth/height;camera.setViewOffset(innerWidth,height,0,height/2-(viewTop+viewHeight/2),innerWidth,height);camera.updateProjectionMatrix();renderer.setSize(innerWidth,height);renderer.setViewport(0,0,innerWidth,height);}window.onresize=resize;resize();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);t+=dt;const dir=new T.Vector3((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),0,(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0));if(dir.lengthSq()){roam=false;toggle('roam',false);moveTo(pet.position.clone().setY(0).add(dir.normalize().multiplyScalar(.5)),true);}if(roam&&(rigReady||selectedModel!=='rigged')&&t>=speechPauseUntil&&(t>nextRoam||target.clone().sub(pet.position).setY(0).length()<.15)){const a=pet.rotation.y+(Math.random()-.5)*2.5,r=3+Math.random()*3;moveTo(pet.position.clone().add(new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)));nextRoam=t+24;}
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);atmosphereTime+=dt;if(!photoMode)t+=dt;const motionDt=photoMode?0:dt;const dir=new T.Vector3((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),0,(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0));if(!photoMode&&dir.lengthSq()){roam=false;toggle('roam',false);moveTo(pet.position.clone().setY(0).add(dir.normalize().multiplyScalar(.5)),true);}if(!photoMode&&roam&&(rigReady||selectedModel!=='rigged')&&t>=speechPauseUntil&&(t>nextRoam||target.clone().sub(pet.position).setY(0).length()<.15)){const a=pet.rotation.y+(Math.random()-.5)*2.5,r=3+Math.random()*3;moveTo(pet.position.clone().add(new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)));nextRoam=t+24;}
 while(route.length&&Math.hypot(route[0].x-pet.position.x,route[0].z-pet.position.z)<.08)route.shift();
 const waypoint=route.length?new T.Vector3(route[0].x,0,route[0].z):target;
-const delta=waypoint.clone().sub(pet.position).setY(0),moving=!seatingActive&&t>=speechPauseUntil&&(selectedModel!=='rigged'||rigReady)&&delta.length()>.07,isRunning=selectedModel==='rigged'&&rigReady&&(runMode||keys.has('shift'));locomotionSpeed=T.MathUtils.damp(locomotionSpeed,isRunning?runSpeed:.32,9,dt);if(moving){const step=Math.min(delta.length(),dt*(selectedModel==='rigged'?locomotionSpeed:1.6));pet.position.add(delta.normalize().multiplyScalar(step));keepOutsideGarden(pet.position);const desired=Math.atan2(delta.x,delta.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*9);}else ring.visible=false;
+const delta=waypoint.clone().sub(pet.position).setY(0),moving=!photoMode&&!seatingActive&&t>=speechPauseUntil&&(selectedModel!=='rigged'||rigReady)&&delta.length()>.07,isRunning=selectedModel==='rigged'&&rigReady&&(runMode||keys.has('shift'));locomotionSpeed=T.MathUtils.damp(locomotionSpeed,isRunning?runSpeed:.32,9,dt);if(moving){const step=Math.min(delta.length(),dt*(selectedModel==='rigged'?locomotionSpeed:1.6));pet.position.add(delta.normalize().multiplyScalar(step));keepOutsideGarden(pet.position);const desired=Math.atan2(delta.x,delta.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*9);}else ring.visible=false;
 if(seatingActive)keepOutsideLake(pet.position);else keepOutsideGarden(pet.position);
 const jumping=selectedModel==='rigged'?gesture==='HappyJump':t-jumpStart<.85;pet.position.y=selectedModel!=='rigged'&&jumping?Math.sin((t-jumpStart)/.85*Math.PI)*.85:0;body.position.y=selectedModel==='prototype'?(moving?Math.abs(Math.sin(t*9))*.055:Math.sin(t*2)*.018):0;body.rotation.z=selectedModel==='prototype'&&moving?Math.sin(t*9)*.035:0;if(selectedModel==='prototype')character.update(t,moving);
 conversationPose?.reset();
-if(mixer&&selectedModel==='rigged'){applyRestPose?.reset?.();setAction(seatingActive?'IdleBreathing':moving?(isRunning?'Running':'Walking'):gesture||'IdleBreathing');mixer.update(dt);}updateVisit(dt,moving);
-if(t<speechPauseUntil&&!seatingActive){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
-if(selectedModel==='rigged')conversationPose?.update(t,dt,camera,pet.rotation.y,{moving,seated:seatingActive});
+if(mixer&&selectedModel==='rigged'){applyRestPose?.reset?.();setAction(seatingActive?'IdleBreathing':moving?(isRunning?'Running':'Walking'):gesture||'IdleBreathing');mixer.update(motionDt);}updateVisit(motionDt,moving);
+if(!photoMode&&t<speechPauseUntil&&!seatingActive){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
+if(selectedModel==='rigged')conversationPose?.update(t,motionDt,camera,pet.rotation.y,{moving,seated:seatingActive});
 for(const button of motionButtons)button.setAttribute('aria-pressed',String(selectedModel==='rigged'&&rigReady&&!moving&&(gesture===button.dataset.motion||!gesture&&button.dataset.motion==='IdleBreathing')));
 const waiting=selectedModel==='rigged'?!rigReady:selectedModel==='meshy'?!modelReady:false;const failed=selectedModel==='rigged'?rigFailed:modelFailed;
 $('status').textContent=waiting?(failed?'加载失败':'模型加载中'):gesture&&selectedModel==='rigged'?motionNames[gesture]:jumping?'跳跃中':moving?(selectedModel==='meshy'?'正在移动':isRunning?'正在跑步':'正在散步'):portrait?'近距离查看':roam?'看看花海的风景':selectedModel==='rigged'?'待机呼吸':'庭院休息中';
-const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);camera.updateMatrixWorld();positionSpeech();flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);}
+const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);camera.updateMatrixWorld();positionSpeech();weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
 void startMusic(true);
 tick();

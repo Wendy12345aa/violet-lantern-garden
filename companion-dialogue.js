@@ -25,8 +25,8 @@ export function fallbackLines(context){const c=normalizeContext(context);return 
  meadow:['你喜欢哪一朵？指给我看看吧。','刚才那阵风，把我的头发吹乱了。','今天没有要赶的路，真好。']
  }[c.place]
  ];}
-export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,random=Math.random,endpoint='',show=()=>{}}={}){
- let state={cache:{},day:'',calls:0,lastCall:0},pending=false,speaking=false,lastManualAt=-Infinity,lastLine='',nextAt=now()+45000,enabled=true;
+export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,random=Math.random,endpoint='',extraLines=()=>[],show=()=>{}}={}){
+ let state={cache:{},day:'',calls:0,lastCall:0},pending=false,speaking=false,lastManualAt=-Infinity,lastLine='',recent=[],nextAt=now()+45000,enabled=true;
  try{const s=JSON.parse(storage?.getItem(CACHE_VERSION));if(s&&s.cache&&typeof s.cache==='object')state={...state,...s};}catch{}
  const save=()=>{try{storage?.setItem(CACHE_VERSION,JSON.stringify(state));}catch{}};
  const day=()=>new Date(now()).toISOString().slice(0,10);
@@ -48,8 +48,8 @@ export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,ra
    if(manual)lastManualAt=now();speaking=true;
    nextAt=now()+120000+random()*120000;
    try{
-   const options=await lines(context),pool=options.filter(x=>x!==lastLine),line=(pool.length?pool:options)[Math.floor(random()*(pool.length||options.length))];
-   if((manual||enabled)&&visible&&line){lastLine=line;show(line);return true;}
+   const options=[...new Set([...(await lines(context)),...extraLines(context)].filter(x=>typeof x==='string'&&x.length>=4&&x.length<=48))],fresh=options.filter(x=>!recent.includes(x)),pool=fresh.length?fresh:options.filter(x=>x!==lastLine),line=(pool.length?pool:options)[Math.floor(random()*(pool.length||options.length))];
+   if((manual||enabled)&&visible&&line){lastLine=line;recent.push(line);if(recent.length>6)recent.shift();show(line);return true;}
    return false;
    }finally{speaking=false;}
  }
