@@ -80,6 +80,13 @@ function renderJournal(state=progress.snapshot()){
 }
 $('journal-open').onclick=()=>{renderJournal();$('journal-open').textContent='同行手记';$('journal').showModal();keys.clear();};
 $('journal-close').onclick=()=>$('journal').close();
+function setCompanionCollapsed(collapsed,{persist=true}={}){
+ $('companion-hud').hidden=collapsed;$('hud-expand').hidden=!collapsed;$('hud-expand').setAttribute('aria-expanded',String(!collapsed));
+ if(persist)try{localStorage.setItem('violet-hud-collapsed',String(collapsed));}catch{}
+}
+$('hud-collapse').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').focus();};
+$('hud-expand').onclick=()=>{setCompanionCollapsed(false);$('hud-collapse').focus();};
+try{setCompanionCollapsed(localStorage.getItem('violet-hud-collapsed')==='true',{persist:false});}catch{}
 $('journal-quick').onclick=()=>$('journal-open').onclick();
 $('journal').addEventListener('close',()=>{if(pendingRewardNotice){const notice=pendingRewardNotice;pendingRewardNotice=null;showRewardNotice(notice);}});
 function renderJourneyHUD(state){
