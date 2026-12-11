@@ -83,7 +83,7 @@ $('journal-close').onclick=()=>$('journal').close();
 $('journal-quick').onclick=()=>$('journal-open').onclick();
 $('journal').addEventListener('close',()=>{if(pendingRewardNotice){const notice=pendingRewardNotice;pendingRewardNotice=null;showRewardNotice(notice);}});
 function renderJourneyHUD(state){
- $('hud-stage').textContent=state.stage;$('hud-bond').textContent=state.bond+' / '+(state.next?.at||100);$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
+ $('hud-stage').textContent=state.stage;$('hud-bond').textContent='亲密 '+state.bond+' / '+(state.next?.at||100);$('hud-bond').title=state.next?'当前亲密度 '+state.bond+'，达到 '+state.next.at+' 解锁「'+state.next.name+'」':'当前亲密度 '+state.bond+'，已达最高关系阶段';$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
  currentGoal=currentJourneyGoal(state,sceneContext());$('goal-title').textContent=currentGoal.title;$('goal-detail').textContent=currentGoal.detail;$('goal-reward').textContent=currentGoal.reward;$('goal-start').textContent=currentGoal.cta;
 }
 $('goal-start').onclick=()=>{
