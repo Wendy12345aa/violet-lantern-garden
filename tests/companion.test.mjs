@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import {createDialogue,CACHE_VERSION} from '../companion-dialogue.js';
+import {handleRequest,DialogueBudget} from '../server/worker.js';
+const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
+let now=Date.UTC(2026,11,11),calls=0,shown=[];
+const options={storage,now:()=>now,random:()=>0,endpoint:'https://example.test/dialogue',show:x=>shown.push(x),fetcher:async()=>{calls++;return Response.json({lines:['风把花香送到你身边。','陪你慢慢走过这片花海。']});}};
+const c={season:'winter',period:'night',place:'lake'},dialogue=createDialogue(options);
+await dialogue.tick(c,{visible:false});assert.equal(calls,0);
+now+=60000;await dialogue.tick(c);assert.equal(calls,1);assert.equal(shown.length,1);
+now+=180001;await dialogue.tick(c);assert.equal(calls,1);assert.notEqual(shown[0],shown[1]);
+await createDialogue(options).lines(c);assert.equal(calls,1,'Persistent cache survives reload');
+await dialogue.lines({...c,place:'pavilion'});assert.equal(calls,1,'30 minute cooldown');
+for(let i=0;i<5;i++){now+=1800001;await dialogue.lines({season:['spring','summer','autumn','winter','spring'][i],period:'day'});}
+assert.equal(calls,4,'Four calls per browser per day');
+dialogue.setEnabled(false);now+=3600000;await dialogue.tick(c);assert.equal(shown.length,2);
+assert(memory.has(CACHE_VERSION));
+let failures=0;const offline=createDialogue({...options,storage:undefined,fetcher:async()=>{failures++;throw Error('offline');}});
+assert((await offline.lines(c)).length);await offline.lines({...c,place:'pavilion'});assert.equal(failures,1,'No retry storm');
+const local=createDialogue({...options,storage:undefined,endpoint:''});await local.lines(c);assert.equal(calls,4);
+
+let reservations=0,upstream=0;const cacheMap=new Map(),cache={match:async k=>cacheMap.get(k.url)?.clone(),put:async(k,v)=>cacheMap.set(k.url,v)};
+const env={GEMINI_API_KEY:'test-only-secret',BUDGET:{idFromName:x=>x,get:()=>({fetch:async()=>{reservations++;return new Response('ok');}})}};
+const request=(origin='https://wendy12345aa.github.io',body=c)=>new Request('https://worker.test/dialogue',{method:'POST',headers:{Origin:origin},body:JSON.stringify(body)});
+const fetcher=async(url,opts)=>{upstream++;assert.equal(opts.headers['x-goog-api-key'],env.GEMINI_API_KEY);assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,256);return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(['月光落在安静的湖面上。','有这盏灯陪你慢慢走。'])}]}}]});};
+assert.equal((await handleRequest(request('https://evil.test'),env,{cache,fetcher})).status,403);assert.equal(upstream,0);
+let result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert(!(await result.text()).includes(env.GEMINI_API_KEY));
+result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert.equal(upstream,1);assert.equal(reservations,1,'Cache hit costs no reservation or API call');
+const blocked={...env,BUDGET:{idFromName:x=>x,get:()=>({fetch:async()=>new Response('',{status:429})})}};
+assert.equal((await handleRequest(request(undefined,{season:'spring'}),blocked,{cache,fetcher})).status,429);assert.equal(upstream,1);
+const stateData=new Map(),state={storage:{transaction:fn=>fn({get:async k=>stateData.get(k),put:async(k,v)=>stateData.set(k,v)})}};
+const budget=new DialogueBudget(state,{DAILY_LIMIT:'0'});assert.equal((await budget.fetch()).status,429,'Zero disables upstream');
+budget.env.DAILY_LIMIT='2';assert.equal((await budget.fetch()).status,200);assert.equal((await budget.fetch()).status,429,'Global cooldown');
+stateData.get('budget').last-=61000;assert.equal((await budget.fetch()).status,200);stateData.get('budget').last-=61000;assert.equal((await budget.fetch()).status,429,'Global daily limit');
+console.log('Dialogue: cache, cooldowns, daily limits, offline fallback, CORS and proxy budget passed.');

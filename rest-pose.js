@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 // A restrained seated pose for the low pavilion bench, layered after idle.
 // No mesh scaling, new weights or stretched bone translations.
-export function createRestPose(model){
+export function createRestPose(model,{seatOrigin}={}){
  let mesh;model.traverse(o=>{if(o.isSkinnedMesh)mesh=o;});if(!mesh)return ()=>{};
  model.updateWorldMatrix(true,true);const bones=mesh.skeleton.bones,map=new Map(bones.map(b=>[b.name.replace(/^mixamorig[:_]?/,''),b]));
  if(!map.has('Hips'))return ()=>{};
@@ -33,7 +33,7 @@ export function createRestPose(model){
  function aim(b,child,dir,a){const current=wp(child).sub(wp(b)).normalize(),delta=new T.Quaternion().setFromUnitVectors(current,dir.normalize());worldQ(b,delta.multiply(wq(b)),a);}
  let saved=null;
  function reset(){if(!saved)return;for(let i=0;i<bones.length;i++){bones[i].position.copy(saved[i].p);bones[i].quaternion.copy(saved[i].q);}saved=null;model.updateWorldMatrix(true,true);}
- const apply=amount=>{reset();setClothWeights(amount>=.001);contact.amount.value=T.MathUtils.smoothstep(amount,.5,.98);if(amount<.001)return;saved=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}));const hips=map.get('Hips');hips.position.y-=.40*amount;model.updateWorldMatrix(true,true);const origin=model.parent?.getWorldPosition(new T.Vector3())||new T.Vector3();contact.seat.value.set(origin.x-.01,origin.y+.64,origin.z);contact.inverse.value.copy(mesh.matrixWorld).invert();const orient=model.getWorldQuaternion(new T.Quaternion());
+ const apply=amount=>{reset();setClothWeights(amount>=.001);contact.amount.value=T.MathUtils.smoothstep(amount,.5,.98);if(amount<.001)return;saved=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}));const hips=map.get('Hips');hips.position.y-=.40*amount;model.updateWorldMatrix(true,true);const origin=model.parent?.getWorldPosition(new T.Vector3())||new T.Vector3();if(seatOrigin)contact.seat.value.copy(seatOrigin);else contact.seat.value.set(origin.x-.01,origin.y+.64,origin.z);contact.inverse.value.copy(mesh.matrixWorld).invert();const orient=model.getWorldQuaternion(new T.Quaternion());
   const forward=new T.Vector3(0,0,1).applyQuaternion(orient),floorY=model.parent?.getWorldPosition(new T.Vector3()).y||0;
   for(const side of ['Left','Right']){const thigh=map.get(side+'UpLeg'),shin=map.get(side+'Leg'),foot=map.get(side+'Foot');if(thigh&&shin&&foot){
    const flatFoot=wq(foot),H=wp(thigh),K0=wp(shin),F0=wp(foot),a=H.distanceTo(K0),b=K0.distanceTo(F0),target=H.clone().addScaledVector(forward,.49);target.y=floorY+.158;

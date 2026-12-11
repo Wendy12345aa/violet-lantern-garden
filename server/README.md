@@ -1,0 +1,42 @@
+# 给花海接入 Gemini
+
+花海继续由 GitHub Pages 发布。此服务只接收季节、时段和景点三个枚举，不接收自由输入或聊天记录。暂未部署时，花海自动使用本地台词，完全不调用 Gemini。
+
+## 第一次部署（Windows）
+
+1. 注册并登录 https://dash.cloudflare.com/，使用 Workers Free 方案，无需购买域名。
+2. 更换之前发到聊天中的 Gemini 密钥。新密钥只填入下面的交互提示，禁止写进代码、GitHub 或聊天。
+3. 在电脑终端进入本仓库的 `server` 文件夹，逐行执行：
+
+```powershell
+npx wrangler login
+npx wrangler deploy
+npx wrangler secret put GEMINI_API_KEY
+```
+
+`login` 会打开浏览器要求授权；`deploy` 会创建代理与用于计数的 SQLite Durable Object，并显示 `https://violet-garden-dialogue.你的子域名.workers.dev`。`secret put` 会提示输入新密钥，作为加密 Secret 保存。
+
+4. 把 Worker 地址加上 `/dialogue`，填入仓库根目录 `dialogue-config.js` 的 `DIALOGUE_ENDPOINT`。这里仅填公开代理网址，绝不填密钥。
+5. 推送到 GitHub main，等待 Pages 部署。配置好后可在浏览器网络面板查看 `/dialogue` 请求；台词为静默低频触发，不会一进页面就请求。
+
+如果不熟悉终端，先完成账号注册，之后可以在本机协助执行部署；登录授权与输入密钥由账号所有者完成。
+
+## 节省用量
+
+- 台词约每 3–6 分钟出现一次，页面隐藏或关闭“偶尔说话”时不发起请求。
+- 每次请求最多生成 4 句；本地按场景保存 30 天，代理缓存最长 30 天（边缘缓存可能提前被淘汰）。
+- 浏览器每天最多发起 4 次请求，两次请求至少间隔 30 分钟；失败也记入次数，避免不断重试。
+- 服务端在调用 Gemini 前原子计数，所有访客合计每天最多 8 次，最短间隔 60 秒；失败也占一次。UTC 零点重置。额度耗尽使用本地台词。
+- `wrangler.jsonc` 的 `DAILY_LIMIT` 可调为 0 停止生成；代码最大允许 20。客户端限制只是节省策略，真正的全站预算由 Durable Object 强制执行。
+- 不创建付费的显式上下文缓存，直接复用已生成台词。`gemini-flash-latest` 是浮动模型别名，其可用性、价格和行为由 Google 决定；可在 Worker 环境变量 `GEMINI_MODEL` 改成账号可用的型号。
+
+只允许生产站点 Origin 的浏览器调用。Origin 限制无法代替身份认证，恶意脚本仍可能伪造 Origin 并耗尽每日次数，但不会突破服务端每日 Gemini 调用上限。无需向网页下发密钥。
+
+Cloudflare Free 超额会拒绝服务，不需要升级付费方案；Gemini 的额度与计费单独管理。服务端调用次数限制不等于 Google 账单金额上限。
+
+参考：
+
+- https://developers.cloudflare.com/workers/platform/pricing/
+- https://developers.cloudflare.com/workers/configuration/secrets/
+- https://developers.cloudflare.com/durable-objects/platform/pricing/
+- https://ai.google.dev/gemini-api/docs/caching

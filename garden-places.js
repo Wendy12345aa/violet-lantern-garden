@@ -1,7 +1,7 @@
 import * as T from './three.module.js';
 import {attachLakeReflection} from './lake-reflection.js';
 export const GARDEN_PLACES=[
- {id:'pavilion',name:'紫藤亭',verb:'坐下休息',x:-8,z:-8,radius:3.1,dock:[-7.99,0,-7.85],facing:0},
+ {id:'pavilion',name:'紫藤亭',verb:'坐下休息',x:-8,z:-8,radius:3.1,dock:[-7.99,0,-6.45],seat:[-7.99,0,-7.85],facing:0},
  {id:'lake',name:'月光湖',verb:'驻足赏景',x:9,z:-7,radius:4.6,dock:[9,0,-1.9],facing:Math.PI},
  {id:'lantern',name:'灯笼树',verb:'点亮灯笼',x:0,z:11,radius:3,dock:[0,0,14],facing:Math.PI}
 ];

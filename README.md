@@ -38,3 +38,7 @@ GitHub Pages 从 main 分支根目录发布。推送更新到 main 后，GitHub 
 ## 素材与说明
 
 Three.js r170，MIT，原文件保留许可标头。角色模型来自项目所有者及 Meshy；页面保留 Meshy 和 CC BY 4.0 署名。坐姿和长裙使用简化的骨骼与接触约束，仍可能出现局部交叠。
+
+## 角色台词
+
+角色会低频说一句场景相关短话，可在操作栏关闭。默认使用本地台词，无 API 调用。安全接入 Gemini 的代理和部署步骤见 [server/README.md](server/README.md)。只通过 GitHub Pages 发布，不同步 Space。
