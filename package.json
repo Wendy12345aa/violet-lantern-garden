@@ -6,5 +6,6 @@
   "scripts": {
     "dev": "node tools/serve.cjs",
     "test": "node tests/navigation.test.mjs"
-  }
+  },
+  "type": "module"
 }
