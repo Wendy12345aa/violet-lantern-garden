@@ -67,6 +67,7 @@ export function createSeasonMusic({contextFactory=()=>new (globalThis.AudioConte
   catch{enabled=false;onChange(false);return false;}
  }
  return {
+  getContext(){setup();return context;},
   setEnabled,
   setSeason(value){const next=pickSeason(value);if(next===season)return;season=next;variation=0;if(enabled&&context){const t=context.currentTime;master.gain.cancelScheduledValues(t);master.gain.setValueAtTime(master.gain.value,t);master.gain.linearRampToValueAtTime(0,t+.35);master.gain.setValueAtTime(0,t+.65);master.gain.linearRampToValueAtTime(volume,t+1.8);newScore(t+.7);}},
   setVolume(value){const n=Number(value);if(!Number.isFinite(n))return;volume=Math.max(0,Math.min(.65,n));if(enabled&&!paused)gainTo(volume,.3);},
