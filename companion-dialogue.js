@@ -14,7 +14,7 @@ export function fallbackLines(context){const c=normalizeContext(context);return 
  {dawn:'天刚亮，露水还留在花瓣上。',day:'今天的风很轻，正好陪你散步。',sunset:'晚霞还没散，再陪我看一会儿吧。',night:'夜深了，有这盏紫灯陪着你。'}[c.period]
  ];}
 export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,random=Math.random,endpoint='',show=()=>{}}={}){
- let state={cache:{},day:'',calls:0,lastCall:0},pending=false,lastLine='',nextAt=now()+45000,enabled=true;
+ let state={cache:{},day:'',calls:0,lastCall:0},pending=false,speaking=false,lastManualAt=-Infinity,lastLine='',nextAt=now()+45000,enabled=true;
  try{const s=JSON.parse(storage?.getItem(CACHE_VERSION));if(s&&s.cache&&typeof s.cache==='object')state={...state,...s};}catch{}
  const save=()=>{try{storage?.setItem(CACHE_VERSION,JSON.stringify(state));}catch{}};
  const day=()=>new Date(now()).toISOString().slice(0,10);
@@ -31,13 +31,22 @@ export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,ra
    state.cache[key]={at:now(),lines:good};save();return good;
   }catch{return fallbackLines(c);}finally{pending=false;}
  }
+ async function speak(context,{manual=true,visible=true,ready=true}={}){
+   if(!visible||!ready||pending||speaking||!manual&&!enabled||manual&&now()-lastManualAt<1500)return false;
+   if(manual)lastManualAt=now();speaking=true;
+   nextAt=now()+180000+random()*180000;
+   try{
+   const options=await lines(context),pool=options.filter(x=>x!==lastLine),line=(pool.length?pool:options)[Math.floor(random()*(pool.length||options.length))];
+   if((manual||enabled)&&visible&&line){lastLine=line;show(line);return true;}
+   return false;
+   }finally{speaking=false;}
+ }
  return {
   setEnabled(on){enabled=on;nextAt=now()+180000+random()*180000;},
+  speak,
   async tick(context,{visible=true,ready=true}={}){
-   if(!enabled||!visible||!ready||pending||now()<nextAt)return;
-   nextAt=now()+180000+random()*180000;
-   const options=await lines(context),pool=options.filter(x=>x!==lastLine),line=(pool.length?pool:options)[Math.floor(random()*(pool.length||options.length))];
-   if(enabled&&visible&&line){lastLine=line;show(line);}
+   if(now()<nextAt)return;
+   return speak(context,{manual:false,visible,ready});
   },
   lines
  };

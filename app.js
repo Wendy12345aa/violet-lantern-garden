@@ -6,7 +6,7 @@ import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=seat-dial
 import {createRestPose} from './rest-pose.js?rev=seat-dialogue-v1';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js';
 import {seatPosition} from './seat-transition.js';
-import {createDialogue} from './companion-dialogue.js?rev=gemini-connected';
+import {createDialogue} from './companion-dialogue.js?rev=manual-speech';
 import {DIALOGUE_ENDPOINT} from './dialogue-config.js?rev=gemini-connected';
 const $=id=>document.getElementById(id);let renderer;
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
@@ -29,6 +29,14 @@ const dialogue=createDialogue({storage:dialogueStorage,endpoint:DIALOGUE_ENDPOIN
  clearTimeout(speechTimer);speechTimer=setTimeout(()=>bubble.hidden=true,8000);
 }});
 let dialogueEnabled=true;try{dialogueEnabled=dialogueStorage?.getItem('violet-dialogue-enabled')!=='false';}catch{}
+let manualSpeechPending=false;
+function dialogueContext(){return {season,period,place:visit?.stage==='interact'?visit.place.id:GARDEN_PLACES.find(p=>Math.hypot(pet.position.x-p.x,pet.position.z-p.z)<p.radius+1)?.id||'meadow'};}
+$('speak').onclick=async()=>{
+ if(manualSpeechPending||!rigReady||selectedModel!=='rigged')return;
+ manualSpeechPending=true;$('speak').disabled=true;$('speak').textContent='稍等…';
+ try{await dialogue.speak(dialogueContext(),{visible:!document.hidden});}
+ finally{manualSpeechPending=false;$('speak').textContent='说句话';$('speak').disabled=!rigReady||selectedModel!=='rigged';}
+};
 $('dialogue-toggle').setAttribute('aria-pressed',String(dialogueEnabled));dialogue.setEnabled(dialogueEnabled);
 $('dialogue-toggle').onclick=()=>{dialogueEnabled=!dialogueEnabled;dialogue.setEnabled(dialogueEnabled);$('dialogue-toggle').setAttribute('aria-pressed',String(dialogueEnabled));if(!dialogueEnabled)$('companion-speech').hidden=true;try{dialogueStorage?.setItem('violet-dialogue-enabled',String(dialogueEnabled));}catch{}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)$('companion-speech').hidden=true;});
@@ -132,7 +140,8 @@ function updateVisit(dt,moving){
  $('interact').disabled=!rigReady||selectedModel!=='rigged'||!nearby&&!active;$('interact').textContent=active?'结束互动':nearby?nearby.verb:'靠近景点互动';
  if(!visit)$('place-hint').textContent=nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
  garden.update(t);
- void dialogue.tick({season,period,place:visit?.stage==='interact'?visit.place.id:'meadow'},{visible:!document.hidden,ready:rigReady&&selectedModel==='rigged'});
+ $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';
+ void dialogue.tick(dialogueContext(),{visible:!document.hidden,ready:rigReady&&selectedModel==='rigged'});
 }
 
 let start=null,last=null,dragged=false;const canvas=renderer.domElement;canvas.onpointerdown=e=>{start=last={x:e.clientX,y:e.clientY};dragged=false;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)dragged=true;if(dragged){angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);}last={x:e.clientX,y:e.clientY};};canvas.onpointerup=e=>{if(start&&!dragged){const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true);}}start=null;};canvas.onpointercancel=()=>start=null;canvas.onwheel=e=>{if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};

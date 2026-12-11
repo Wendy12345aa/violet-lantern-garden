@@ -17,6 +17,16 @@ assert(memory.has(CACHE_VERSION));
 let failures=0;const offline=createDialogue({...options,storage:undefined,fetcher:async()=>{failures++;throw Error('offline');}});
 assert((await offline.lines(c)).length);await offline.lines({...c,place:'pavilion'});assert.equal(failures,1,'No retry storm');
 const local=createDialogue({...options,storage:undefined,endpoint:''});await local.lines(c);assert.equal(calls,4);
+// Manual speech remains available with automatic chatter disabled, without bypassing limits.
+let manualCalls=0,manualShown=[],manualNow=1000000;
+const manual=createDialogue({now:()=>manualNow,random:()=>0,endpoint:'https://example.test/dialogue',show:line=>manualShown.push(line),fetcher:async()=>{manualCalls++;return Response.json({lines:['一起听听花间的风吧。','湖面的倒影很安静。']});}});
+manual.setEnabled(false);assert.equal(await manual.speak(c),true);assert.equal(manualCalls,1);assert.equal(manualShown.length,1);
+assert.equal(await manual.speak(c),false,'Fast repeat taps ignored');
+manualNow+=1600;await manual.speak(c);assert.equal(manualCalls,1,'Manual repeats use cache');assert.notEqual(manualShown[0],manualShown[1]);
+manualNow+=1600;await manual.speak({...c,place:'pavilion'});assert.equal(manualCalls,1,'Manual respects API cooldown');
+manualNow+=1800000;await manual.tick(c);assert.equal(manualShown.length,3,'Automatic chatter remains disabled');
+assert.equal(await manual.speak(c,{visible:false}),false);
+assert.equal(await manual.speak(c,{ready:false}),false);
 
 let reservations=0,upstream=0;const cacheMap=new Map(),cache={match:async k=>cacheMap.get(k.url)?.clone(),put:async(k,v)=>cacheMap.set(k.url,v)};
 const env={GEMINI_API_KEY:'test-only-secret',BUDGET:{idFromName:x=>x,get:()=>({fetch:async()=>{reservations++;return new Response('ok');}})}};
