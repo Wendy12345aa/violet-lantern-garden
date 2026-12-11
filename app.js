@@ -1,6 +1,6 @@
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
-import {currentJourneyGoal,createRewardFeedback} from './journey-goals.js';
+import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';
 import {createCompanionProgress} from './companion-progress.js';
 import {createNaturalPauses,createNaturalPose} from './natural-pauses.js';
 import {createAmbientSound} from './ambient-sound.js';
@@ -41,7 +41,7 @@ $('music-volume').oninput=()=>music.setVolume($('music-volume').value);
 document.addEventListener('visibilitychange',()=>{void music.setPaused(document.hidden).catch(()=>{});});
 window.addEventListener('pagehide',()=>{void music.setPaused(true).catch(()=>{});});
 window.addEventListener('pageshow',()=>{if(!document.hidden)void music.setPaused(false).catch(()=>{});});
-function showControls(open){controlsPanel.hidden=!open;document.body.classList.toggle('controls-open',open);controlsToggle.setAttribute('aria-expanded',String(open));controlsToggle.textContent=open?'收起':'操作';}
+function showControls(open){controlsPanel.hidden=!open;document.body.classList.toggle('controls-open',open);controlsToggle.setAttribute('aria-expanded',String(open));controlsToggle.textContent=open?'合上':'菜单';}
 controlsToggle.onclick=()=>showControls(controlsPanel.hidden);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!controlsPanel.hidden){showControls(false);controlsToggle.focus();}});
 
@@ -57,8 +57,9 @@ let visit=null,autoTour=false,tourIndex=0,restAmount=0,applyRestPose=null,seatin
 let dialogueStorage;try{dialogueStorage=localStorage;}catch{}
 const memory=createGardenMemory(dialogueStorage);
 let lastPlayerChoice='none',currentActivity='idle';
+let previousInvitation=null,acceptedInvitation=null;
 let currentGoal=null,rewardHideTimer,pendingRewardNotice=null;
-function showRewardNotice(notice){if(photoMode||$('journal').open){pendingRewardNotice=notice;return;}$('reward-title').textContent=notice.title;$('reward-detail').textContent=notice.detail;$('reward-toast').hidden=false;clearTimeout(rewardHideTimer);rewardHideTimer=setTimeout(()=>$('reward-toast').hidden=true,5000);}
+function showRewardNotice(notice){if(photoMode||$('journal').open){pendingRewardNotice=notice;return;}$('reward-title').textContent=notice.title.startsWith('回忆达成 · ')?'记下了这次同行 · '+notice.title.slice(7):notice.title==='同行成长'?'又多了一点默契':notice.title;$('reward-detail').textContent='留在手记里，随时可以翻看。';$('reward-toast').hidden=false;clearTimeout(rewardHideTimer);rewardHideTimer=setTimeout(()=>$('reward-toast').hidden=true,5000);}
 const feedback=createRewardFeedback({onShow:showRewardNotice});
 let welcomeAt=Infinity,memoryListKey='',nextProgressRefresh=0;
 const progress=createCompanionProgress(dialogueStorage,{onReward:event=>feedback.reward(event),onUnlock:stage=>feedback.unlock(stage),onMemory:entry=>{feedback.memory(entry);$('journal-open').textContent='同行手记 · 新回忆';$('memory-notice').textContent='新回忆：'+entry.title;}});
@@ -85,16 +86,18 @@ function setCompanionCollapsed(collapsed,{persist=true}={}){
  if(persist)try{localStorage.setItem('violet-hud-collapsed',String(collapsed));}catch{}
 }
 $('hud-collapse').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').focus();};
+$('goal-title').onclick=()=>{const open=$('invitation-detail').hidden;$('invitation-detail').hidden=!open;$('goal-title').setAttribute('aria-expanded',String(open));};
+$('invitation-later').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').focus();};
 $('hud-expand').onclick=()=>{setCompanionCollapsed(false);$('hud-collapse').focus();};
 try{setCompanionCollapsed(localStorage.getItem('violet-hud-collapsed')==='true',{persist:false});}catch{}
 $('journal-quick').onclick=()=>$('journal-open').onclick();
 $('journal').addEventListener('close',()=>{if(pendingRewardNotice){const notice=pendingRewardNotice;pendingRewardNotice=null;showRewardNotice(notice);}});
 function renderJourneyHUD(state){
  $('hud-stage').textContent=state.stage;$('hud-bond').textContent='亲密 '+state.bond+' / '+(state.next?.at||100);$('hud-bond').title=state.next?'当前亲密度 '+state.bond+'，达到 '+state.next.at+' 解锁「'+state.next.name+'」':'当前亲密度 '+state.bond+'，已达最高关系阶段';$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
- currentGoal=currentJourneyGoal(state,sceneContext());$('goal-title').textContent=currentGoal.title;$('goal-detail').textContent=currentGoal.detail;$('goal-reward').textContent=currentGoal.reward;$('goal-start').textContent=currentGoal.cta;
+ currentGoal=currentJourneyGoal(state,sceneContext());if(previousInvitation!==currentGoal.id){previousInvitation=currentGoal.id;acceptedInvitation=null;$('invitation-detail').hidden=true;$('goal-title').setAttribute('aria-expanded','false');}$('goal-title').textContent=invitationText(currentGoal);$('goal-detail').textContent=currentGoal.detail;$('goal-detail').hidden=acceptedInvitation!==currentGoal.id;$('goal-reward').textContent=currentGoal.reward;$('goal-start').textContent=currentGoal.action==='journal'?'翻翻手记':currentGoal.action==='photo'?'好，拍一张':currentGoal.action==='quiet'?'好，陪你一会儿':'好，一起去';
 }
 $('goal-start').onclick=()=>{
- if(!rigReady)return;const action=currentGoal?.action;if(action==='photo'){setPhotoMode(true);return;}if(action==='journal'){$('journal-open').onclick();return;}if(action==='quiet'){startQuiet();return;}
+ if(!rigReady)return;acceptedInvitation=currentGoal?.id;$('goal-detail').hidden=false;$('invitation-detail').hidden=false;$('goal-title').setAttribute('aria-expanded','true');const action=currentGoal?.action;if(action==='photo'){setPhotoMode(true);return;}if(action==='journal'){$('journal-open').onclick();return;}if(action==='quiet'){startQuiet();return;}
  if(action==='walk'){cancelVisit();naturalPauses.cancel(t);quietUntil=0;gesture=null;roam=true;toggle('roam',true);runMode=false;toggle('run',false);nextRoam=0;keys.clear();showSpeech('好，我们沿着花海走走。',{offerReplies:false,pause:false});return;}
  cancelVisit();requestVisit(action||'pavilion');
 };
@@ -250,7 +253,7 @@ function updateVisit(dt,moving){
  }
  if(applyRestPose)applyRestPose(restAmount);
  const nearby=GARDEN_PLACES.find(p=>pet.position.distanceTo(new T.Vector3(...p.dock))<1.3),active=visit?.stage==='interact';
- $('interact').disabled=!rigReady||selectedModel!=='rigged'||!nearby&&!active;$('interact').textContent=active?'结束互动':nearby?nearby.verb:'靠近景点互动';
+ $('interact').hidden=!nearby&&!active;$('interact').disabled=!rigReady||selectedModel!=='rigged'||!nearby&&!active;$('interact').textContent=active?'结束互动':nearby?nearby.verb:'靠近景点互动';
  if(!visit)$('place-hint').textContent=nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
  garden.update(t);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';$('goal-start').disabled=!rigReady||selectedModel!=='rigged';

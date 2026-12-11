@@ -19,3 +19,5 @@ export function createRewardFeedback({onShow=()=>{},setTimer=setTimeout,clearTim
  function schedule(){if(timer!==null)clearTimer(timer);timer=setTimer(flush,120);}
  return {reward(event){points+=event.points;schedule();},memory(entry){memories.push(entry.title);schedule();},unlock(stage){const label={熟悉:'解锁安静陪伴',亲近:'解锁花间短笺',知己:'解锁见面招呼',相伴:'解锁新的短笺与称呼'}[stage.name]||'';unlocks.push('「'+stage.name+'」'+(label?' · '+label:''));schedule();}};
 }
+
+export function invitationText(goal){return ({rest:'去亭子里坐坐，好吗？',photo:'想和你留一张合照。',lantern:'一起去点亮那盏灯吧。',winter:'陪我看看这场雪？',sunset:'去湖边等一会儿晚霞？',moon:'陪我去看看湖面的月光？',walk:'沿着花路，再走一会儿？',quiet:'不用说话，也陪我一会儿。',bond:'今天想和你慢慢走。',together:'今天想走哪一条花路？'})[goal.id]||goal.title;}
