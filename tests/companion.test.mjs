@@ -3,7 +3,7 @@ import {createDialogue,CACHE_VERSION} from '../companion-dialogue.js';
 import {handleRequest,DialogueBudget} from '../server/worker.js';
 const memory=new Map(),storage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v)};
 let now=Date.UTC(2026,11,11),calls=0,shown=[];
-const options={storage,now:()=>now,random:()=>0,endpoint:'https://example.test/dialogue',show:x=>shown.push(x),fetcher:async()=>{calls++;return Response.json({lines:['风把花香送到你身边。','陪你慢慢走过这片花海。']});}};
+const options={storage,now:()=>now,random:()=>0,endpoint:'https://example.test/dialogue',show:x=>shown.push(x),fetcher:async()=>{calls++;return Response.json({lines:['风把花香送到你身边。','陪你慢慢走过这片花海。'],contextVersion:3});}};
 const c={season:'winter',period:'night',place:'lake'},dialogue=createDialogue(options);
 await dialogue.tick(c,{visible:false});assert.equal(calls,0);
 now+=60000;await dialogue.tick(c);assert.equal(calls,1);assert.equal(shown.length,1);
@@ -19,7 +19,7 @@ assert((await offline.lines(c)).length);await offline.lines({...c,place:'pavilio
 const local=createDialogue({...options,storage:undefined,endpoint:''});await local.lines(c);assert.equal(calls,8);
 // Manual speech remains available with automatic chatter disabled, without bypassing limits.
 let manualCalls=0,manualShown=[],manualNow=1000000;
-const manual=createDialogue({now:()=>manualNow,random:()=>0,endpoint:'https://example.test/dialogue',show:line=>manualShown.push(line),fetcher:async()=>{manualCalls++;return Response.json({lines:['一起听听花间的风吧。','湖面的倒影很安静。']});}});
+const manual=createDialogue({now:()=>manualNow,random:()=>0,endpoint:'https://example.test/dialogue',show:line=>manualShown.push(line),fetcher:async()=>{manualCalls++;return Response.json({lines:['一起听听花间的风吧。','湖面的倒影很安静。'],contextVersion:3});}});
 manual.setEnabled(false);assert.equal(await manual.speak(c),true);assert.equal(manualCalls,1);assert.equal(manualShown.length,1);
 assert.equal(await manual.speak(c),false,'Fast repeat taps ignored');
 manualNow+=1600;await manual.speak(c);assert.equal(manualCalls,1,'Manual repeats use cache');assert.notEqual(manualShown[0],manualShown[1]);

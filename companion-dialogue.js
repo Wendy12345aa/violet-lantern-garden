@@ -1,12 +1,8 @@
 // No credentials belong in this module or its config. The endpoint is a public proxy URL.
+import {normalizeContext,contextKey,CONTEXT_VERSION} from './dialogue-context.js';
+export {normalizeContext,contextKey} from './dialogue-context.js';
 export const CACHE_VERSION='violet-lines-v2';
 const TTL=30*86400000, COOLDOWN=10*60000, DAILY_LIMIT=8;
-export const normalizeContext=c=>({
- season:['spring','summer','autumn','winter'].includes(c.season)?c.season:'spring',
- period:['dawn','day','sunset','night'].includes(c.period)?c.period:'day',
- place:['pavilion','lake','lantern'].includes(c.place)?c.place:'meadow'
-});
-export const contextKey=c=>Object.values(normalizeContext(c)).join(':');
 export function cleanLines(lines){return Array.isArray(lines)?[...new Set(lines.filter(x=>typeof x==='string').map(x=>x.trim()).filter(x=>x.length>=4&&x.length<=48&&!/[<>\r\n]/.test(x)))].slice(0,8):[];}
 export function fallbackLines(context){const c=normalizeContext(context);return [
  c.place==='pavilion'?'坐一会儿吧，听紫藤花间的风。':c.place==='lake'?'湖面很静，风轻轻掠过水面。':c.place==='lantern'?'点一盏灯，陪你多走一段路。':'不必赶路，花会陪我们慢慢走。',
@@ -28,6 +24,8 @@ export function fallbackLines(context){const c=normalizeContext(context);return 
 export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,random=Math.random,endpoint='',extraLines=()=>[],show=()=>{}}={}){
  let state={cache:{},day:'',calls:0,lastCall:0},pending=false,speaking=false,lastManualAt=-Infinity,lastLine='',recent=[],nextAt=now()+45000,enabled=true;
  try{const s=JSON.parse(storage?.getItem(CACHE_VERSION));if(s&&s.cache&&typeof s.cache==='object')state={...state,...s};}catch{}
+ // Invalidate old scene-only text, while preserving the existing daily counters/cooldown.
+ state.cache=Object.fromEntries(Object.entries(state.cache).filter(([key,value])=>key.startsWith('v3|')&&value&&Array.isArray(value.lines)&&now()-value.at<TTL));
  const save=()=>{try{storage?.setItem(CACHE_VERSION,JSON.stringify(state));}catch{}};
  const day=()=>new Date(now()).toISOString().slice(0,10);
  async function lines(context){
@@ -39,7 +37,7 @@ export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,ra
   pending=true;state.calls++;state.lastCall=now();save();
   try{
    const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c),signal:AbortSignal.timeout(28000),credentials:'omit'});
-   if(!response.ok)throw Error('Unavailable');const good=cleanLines((await response.json()).lines);if(!good.length)throw Error('Empty');
+   if(!response.ok)throw Error('Unavailable');const result=await response.json();if(result.contextVersion!==CONTEXT_VERSION)throw Error('Outdated proxy');const good=cleanLines(result.lines);if(!good.length)throw Error('Empty');
    state.cache[key]={at:now(),lines:good};save();return good;
   }catch{return fallbackLines(c);}finally{pending=false;}
  }
@@ -48,8 +46,11 @@ export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,ra
    if(manual)lastManualAt=now();speaking=true;
    nextAt=now()+120000+random()*120000;
    try{
-   const options=[...new Set([...(await lines(context)),...extraLines(context)].filter(x=>typeof x==='string'&&x.length>=4&&x.length<=48))],fresh=options.filter(x=>!recent.includes(x)),pool=fresh.length?fresh:options.filter(x=>x!==lastLine),line=(pool.length?pool:options)[Math.floor(random()*(pool.length||options.length))];
-   if((manual||enabled)&&visible&&line){lastLine=line;recent.push(line);if(recent.length>6)recent.shift();show(line);return true;}
+   const bank=await lines(context),cached=state.cache[contextKey(context)],generated=cached&&now()-cached.at<TTL?cleanLines(cached.lines):[];
+   const options=[...new Set([...bank,...extraLines(context)].filter(x=>typeof x==='string'&&x.length>=4&&x.length<=48))];
+   const aiFresh=generated.filter(x=>!recent.includes(x)),preferAI=aiFresh.length&&random()<(manual?.8:.6);
+   const candidates=preferAI?aiFresh:options,fresh=candidates.filter(x=>!recent.includes(x)),pool=fresh.length?fresh:candidates.filter(x=>x!==lastLine),line=(pool.length?pool:candidates)[Math.floor(random()*(pool.length||candidates.length))];
+   if((manual||enabled)&&visible&&line){lastLine=line;recent.push(line);if(recent.length>6)recent.shift();show(line,{source:generated.includes(line)?'gemini':'local'});return true;}
    return false;
    }finally{speaking=false;}
  }

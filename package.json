@@ -5,7 +5,7 @@
   "description": "A seasonal 3D flower meadow and animated companion",
   "scripts": {
     "dev": "node tools/serve.cjs",
-    "test": "node tests/navigation.test.mjs && node tests/bench.test.mjs && node tests/companion.test.mjs && node tests/music.test.mjs && node tests/conversation.test.mjs && node tests/garden-features.test.mjs && node tests/companion-life.test.mjs"
+    "test": "node tests/navigation.test.mjs && node tests/bench.test.mjs && node tests/companion.test.mjs && node tests/music.test.mjs && node tests/conversation.test.mjs && node tests/garden-features.test.mjs && node tests/companion-life.test.mjs && node tests/dialogue-context.test.mjs && node tests/journey-goals.test.mjs"
   },
   "type": "module"
 }
