@@ -9,14 +9,14 @@ await dialogue.tick(c,{visible:false});assert.equal(calls,0);
 now+=60000;await dialogue.tick(c);assert.equal(calls,1);assert.equal(shown.length,1);
 now+=180001;await dialogue.tick(c);assert.equal(calls,1);assert.notEqual(shown[0],shown[1]);
 await createDialogue(options).lines(c);assert.equal(calls,1,'Persistent cache survives reload');
-await dialogue.lines({...c,place:'pavilion'});assert.equal(calls,1,'30 minute cooldown');
-for(let i=0;i<5;i++){now+=1800001;await dialogue.lines({season:['spring','summer','autumn','winter','spring'][i],period:'day'});}
-assert.equal(calls,4,'Four calls per browser per day');
+await dialogue.lines({...c,place:'pavilion'});assert.equal(calls,1,'10 minute cooldown');
+for(let i=0;i<10;i++){now+=600001;await dialogue.lines({season:['spring','summer','autumn','winter'][i%4],period:['day','dawn','sunset'][Math.floor(i/4)]});}
+assert.equal(calls,8,'Eight calls per browser per day');
 dialogue.setEnabled(false);now+=3600000;await dialogue.tick(c);assert.equal(shown.length,2);
 assert(memory.has(CACHE_VERSION));
 let failures=0;const offline=createDialogue({...options,storage:undefined,fetcher:async()=>{failures++;throw Error('offline');}});
 assert((await offline.lines(c)).length);await offline.lines({...c,place:'pavilion'});assert.equal(failures,1,'No retry storm');
-const local=createDialogue({...options,storage:undefined,endpoint:''});await local.lines(c);assert.equal(calls,4);
+const local=createDialogue({...options,storage:undefined,endpoint:''});await local.lines(c);assert.equal(calls,8);
 // Manual speech remains available with automatic chatter disabled, without bypassing limits.
 let manualCalls=0,manualShown=[],manualNow=1000000;
 const manual=createDialogue({now:()=>manualNow,random:()=>0,endpoint:'https://example.test/dialogue',show:line=>manualShown.push(line),fetcher:async()=>{manualCalls++;return Response.json({lines:['一起听听花间的风吧。','湖面的倒影很安静。']});}});
@@ -31,7 +31,7 @@ assert.equal(await manual.speak(c,{ready:false}),false);
 let reservations=0,upstream=0;const cacheMap=new Map(),cache={match:async k=>cacheMap.get(k.url)?.clone(),put:async(k,v)=>cacheMap.set(k.url,v)};
 const env={GEMINI_API_KEY:'test-only-secret',BUDGET:{idFromName:x=>x,get:()=>({fetch:async()=>{reservations++;return new Response('ok');}})}};
 const request=(origin='https://wendy12345aa.github.io',body=c)=>new Request('https://worker.test/dialogue',{method:'POST',headers:{Origin:origin},body:JSON.stringify(body)});
-const fetcher=async(url,opts)=>{upstream++;assert.equal(opts.headers['x-goog-api-key'],env.GEMINI_API_KEY);assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,256);return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(['月光落在安静的湖面上。','有这盏灯陪你慢慢走。'])}]}}]});};
+const fetcher=async(url,opts)=>{upstream++;assert.equal(opts.headers['x-goog-api-key'],env.GEMINI_API_KEY);assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,512);return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(['月光落在安静的湖面上。','有这盏灯陪你慢慢走。'])}]}}]});};
 assert.equal((await handleRequest(request('https://evil.test'),env,{cache,fetcher})).status,403);assert.equal(upstream,0);
 let result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert(!(await result.text()).includes(env.GEMINI_API_KEY));
 result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert.equal(result.headers.get('X-Dialogue-Cache'),'HIT');assert.equal(upstream,1);assert.equal(reservations,1,'Cache hit costs no reservation or API call');
