@@ -61,9 +61,9 @@ export function createSeasonMusic({contextFactory=()=>new (globalThis.AudioConte
  }
  function newScore(at){const score=composeSeason(season,variation);events=score.events;duration=score.duration;index=0;start=at;}
  function gainTo(value,seconds=.6){if(!master)return;const t=context.currentTime;master.gain.cancelScheduledValues(t);master.gain.setTargetAtTime(value,t,seconds/3);}
- async function setEnabled(on){
+ async function setEnabled(on,{attempt=false}={}){
   if(!on){enabled=false;gainTo(0);if(timer!==null){clearTimer(timer);timer=null;}onChange(false);return false;}
-  try{setup();await context.resume();if(context.state!=='running')throw Error('Audio unavailable');enabled=true;paused=false;clearVoices();newScore(context.currentTime+.15);gainTo(volume,1.2);if(timer===null)timer=setTimer(pump,200);pump();onChange(true);return true;}
+  try{setup();const resumed=context.resume();if(attempt){void resumed.catch(()=>{});await Promise.resolve();}else await resumed;if(context.state!=='running')throw Error('Audio unavailable');enabled=true;paused=false;clearVoices();newScore(context.currentTime+.15);gainTo(volume,1.2);if(timer===null)timer=setTimer(pump,200);pump();onChange(true);return true;}
   catch{enabled=false;onChange(false);return false;}
  }
  return {

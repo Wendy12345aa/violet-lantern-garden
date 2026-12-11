@@ -24,4 +24,11 @@ await music.setEnabled(true);assert.equal(factoryCalls,1,'One reusable audio con
 context.currentTime+=200;callback();context.currentTime+=1;callback();assert(scheduled>beforeStop,'Long playback moves to next score');
 music.dispose();assert.equal(context.state,'closed');
 const unsupported=createSeasonMusic({contextFactory:()=>{throw Error('Unavailable');}});assert.equal(await unsupported.setEnabled(true),false);
+// Autoplay can leave resume() pending indefinitely. The startup attempt must not block
+// a later trusted click from retrying the same audio context.
+const blockedContext={...context,state:'suspended',resume:()=>new Promise(()=>{})};
+const blocked=createSeasonMusic({contextFactory:()=>blockedContext,setTimer:()=>1,clearTimer:()=>{}});
+assert.equal(await blocked.setEnabled(true,{attempt:true}),false);
+blockedContext.resume=async()=>{blockedContext.state='running';};
+assert.equal(await blocked.setEnabled(true),true);blocked.dispose();
 console.log('Four seasonal scores, variations, opt-in playback, pause/resume and cleanup passed.');
