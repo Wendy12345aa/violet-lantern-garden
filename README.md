@@ -41,4 +41,4 @@ Three.js r170，MIT，原文件保留许可标头。角色模型来自项目所�
 
 ## 角色台词
 
-角色会低频说一句场景相关短话，可在操作栏关闭。默认使用本地台词，无 API 调用。安全接入 Gemini 的代理和部署步骤见 [server/README.md](server/README.md)。只通过 GitHub Pages 发布，不同步 Space。
+角色会低频说一句场景相关短话，可在操作栏关闭。已通过安全代理接入 Gemini，优先复用缓存；代理不可用或达到限额时使用本地台词。代理和部署步骤见 [server/README.md](server/README.md)。只通过 GitHub Pages 发布，不同步 Space。

@@ -28,7 +28,7 @@ npx wrangler secret put GEMINI_API_KEY
 - 浏览器每天最多发起 4 次请求，两次请求至少间隔 30 分钟；失败也记入次数，避免不断重试。
 - 服务端在调用 Gemini 前原子计数，所有访客合计每天最多 8 次，最短间隔 60 秒；失败也占一次。UTC 零点重置。额度耗尽使用本地台词。
 - `wrangler.jsonc` 的 `DAILY_LIMIT` 可调为 0 停止生成；代码最大允许 20。客户端限制只是节省策略，真正的全站预算由 Durable Object 强制执行。
-- 不创建付费的显式上下文缓存，直接复用已生成台词。`gemini-flash-latest` 是浮动模型别名，其可用性、价格和行为由 Google 决定；可在 Worker 环境变量 `GEMINI_MODEL` 改成账号可用的型号。
+- 不创建付费的显式上下文缓存，直接复用已生成台词。默认使用 `gemini-3.5-flash-lite`；可在 Worker 环境变量 `GEMINI_MODEL` 改成账号可用的型号。模型可用性与计费由 Google 决定。
 
 只允许生产站点 Origin 的浏览器调用。Origin 限制无法代替身份认证，恶意脚本仍可能伪造 Origin 并耗尽每日次数，但不会突破服务端每日 Gemini 调用上限。无需向网页下发密钥。
 
@@ -40,3 +40,9 @@ Cloudflare Free 超额会拒绝服务，不需要升级付费方案；Gemini 的
 - https://developers.cloudflare.com/workers/configuration/secrets/
 - https://developers.cloudflare.com/durable-objects/platform/pricing/
 - https://ai.google.dev/gemini-api/docs/caching
+
+## 健康检查与排错
+
+`GET /health` 不调用 Google。带生产站点 Origin 的 `GET /status` 只检查 Google 密钥与模型列表，不生成内容、不消耗生成 token。`POST /dialogue` 成功响应的 `X-Dialogue-Cache: HIT` 表示复用了缓存；`MISS` 表示刚刚生成。缓存使用 Cloudflare 边缘 Cache API，每日预算存于 Durable Object。生成超时上限为 25 秒，前端等待上限为 28 秒；失败后回退到本地台词，不自动重试。
+
+当前生产代理：`https://violet-garden-dialogue.soonmingpoo.workers.dev/dialogue`。已验证 `gemini-3.5-flash-lite` 生成成功，同一场景重复请求返回 `X-Dialogue-Cache: HIT`。

@@ -24,7 +24,9 @@ const request=(origin='https://wendy12345aa.github.io',body=c)=>new Request('htt
 const fetcher=async(url,opts)=>{upstream++;assert.equal(opts.headers['x-goog-api-key'],env.GEMINI_API_KEY);assert.equal(JSON.parse(opts.body).generationConfig.maxOutputTokens,256);return Response.json({candidates:[{content:{parts:[{text:JSON.stringify(['月光落在安静的湖面上。','有这盏灯陪你慢慢走。'])}]}}]});};
 assert.equal((await handleRequest(request('https://evil.test'),env,{cache,fetcher})).status,403);assert.equal(upstream,0);
 let result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert(!(await result.text()).includes(env.GEMINI_API_KEY));
-result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert.equal(upstream,1);assert.equal(reservations,1,'Cache hit costs no reservation or API call');
+result=await handleRequest(request(),env,{cache,fetcher});assert.equal(result.status,200);assert.equal(result.headers.get('X-Dialogue-Cache'),'HIT');assert.equal(upstream,1);assert.equal(reservations,1,'Cache hit costs no reservation or API call');
+assert.equal((await handleRequest(new Request('https://worker.test/health'),env)).status,200);
+const failure=await handleRequest(request(undefined,{season:'summer'}),env,{cache,fetcher:async()=>new Response('',{status:403})});assert.equal(failure.status,502);assert.equal((await failure.json()).upstreamStatus,403);
 const blocked={...env,BUDGET:{idFromName:x=>x,get:()=>({fetch:async()=>new Response('',{status:429})})}};
 assert.equal((await handleRequest(request(undefined,{season:'spring'}),blocked,{cache,fetcher})).status,429);assert.equal(upstream,1);
 const stateData=new Map(),state={storage:{transaction:fn=>fn({get:async k=>stateData.get(k),put:async(k,v)=>stateData.set(k,v)})}};

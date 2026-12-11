@@ -26,7 +26,7 @@ export function createDialogue({storage,fetcher=globalThis.fetch,now=Date.now,ra
   // Reserve before awaiting so failures/reloads do not retry and spend repeatedly.
   pending=true;state.calls++;state.lastCall=now();save();
   try{
-   const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c),signal:AbortSignal.timeout(12000),credentials:'omit'});
+   const response=await fetcher(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(c),signal:AbortSignal.timeout(28000),credentials:'omit'});
    if(!response.ok)throw Error('Unavailable');const good=cleanLines((await response.json()).lines);if(!good.length)throw Error('Empty');
    state.cache[key]={at:now(),lines:good};save();return good;
   }catch{return fallbackLines(c);}finally{pending=false;}

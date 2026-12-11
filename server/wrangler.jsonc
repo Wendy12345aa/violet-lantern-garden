@@ -2,7 +2,7 @@
  "name":"violet-garden-dialogue",
  "main":"worker.js",
  "compatibility_date":"2026-01-01",
- "vars":{"ALLOWED_ORIGIN":"https://wendy12345aa.github.io","GEMINI_MODEL":"gemini-flash-latest","DAILY_LIMIT":"8"},
+ "vars":{"ALLOWED_ORIGIN":"https://wendy12345aa.github.io","GEMINI_MODEL":"gemini-3.5-flash-lite","DAILY_LIMIT":"8"},
  "durable_objects":{"bindings":[{"name":"BUDGET","class_name":"DialogueBudget"}]},
  "migrations":[{"tag":"v1","new_sqlite_classes":["DialogueBudget"]}]
 }

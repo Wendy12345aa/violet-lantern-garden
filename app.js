@@ -6,8 +6,8 @@ import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=seat-dial
 import {createRestPose} from './rest-pose.js?rev=seat-dialogue-v1';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js';
 import {seatPosition} from './seat-transition.js';
-import {createDialogue} from './companion-dialogue.js';
-import {DIALOGUE_ENDPOINT} from './dialogue-config.js';
+import {createDialogue} from './companion-dialogue.js?rev=gemini-connected';
+import {DIALOGUE_ENDPOINT} from './dialogue-config.js?rev=gemini-connected';
 const $=id=>document.getElementById(id);let renderer;
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
 function showControls(open){controlsPanel.hidden=!open;controlsToggle.setAttribute('aria-expanded',String(open));controlsToggle.textContent=open?'收起':'操作';}
