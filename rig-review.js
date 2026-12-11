@@ -1,0 +1,14 @@
+import * as T from './three.module.js';
+import {GLTFLoader} from './GLTFLoader.js';
+const entries=[],loader=new GLTFLoader();let playing=true,time=0,previous=performance.now(),angle=0,duration=1;
+for(const [id,url] of [['original','./violet-blossom-pet-motions-running.glb'],['refined','./violet-blossom-pet-motions-running-flow.glb']]){
+ const holder=document.getElementById(id),renderer=new T.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));holder.append(renderer.domElement);
+ const scene=new T.Scene();scene.background=new T.Color('#202536');scene.add(new T.HemisphereLight('#e4deff','#4e4648',2.2));const light=new T.DirectionalLight('#fff0db',3);light.position.set(2,5,6);scene.add(light);const fill=new T.DirectionalLight('#d8deff',1);fill.position.set(-4,2,-3);scene.add(fill);
+ const floor=new T.Mesh(new T.CircleGeometry(4,64),new T.MeshStandardMaterial({color:'#363c4e'}));floor.rotation.x=-Math.PI/2;floor.position.y=-.015;scene.add(floor);
+ const camera=new T.PerspectiveCamera(35,1,.01,50),gltf=await loader.loadAsync(url),model=gltf.scene;scene.add(model);model.traverse(o=>{if(o.isMesh){o.material.color.set('#b9b1bf');o.material.roughness=.82;}});
+ const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),s=2.3/size.y;model.scale.setScalar(s);model.position.set(-mid.x*s,-box.min.y*s,-mid.z*s);
+ const mixer=new T.AnimationMixer(model),clip=gltf.animations.find(c=>c.name==='Running').clone();duration=clip.duration;for(const track of clip.tracks)if(/Hips\.position$/.test(track.name)){const bone=model.getObjectByName(T.PropertyBinding.parseTrackName(track.name).nodeName);for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}
+ mixer.clipAction(clip).play();entries.push({holder,renderer,scene,camera,mixer});
+}
+document.getElementById('play').onclick=()=>{playing=!playing;document.getElementById('play').textContent=playing?'暂停':'播放';};document.getElementById('angle').onchange=e=>angle=Number(e.target.value);document.getElementById('time').oninput=e=>{playing=false;document.getElementById('play').textContent='播放';time=Number(e.target.value)*duration;};
+function tick(now){const dt=Math.min((now-previous)/1000,.05);previous=now;if(playing){time=(time+dt)%duration;document.getElementById('time').value=String(time/duration);}for(const e of entries){const w=e.holder.clientWidth,h=e.holder.clientHeight;if(e.renderer.domElement.width!==Math.round(w*e.renderer.getPixelRatio())||e.renderer.domElement.height!==Math.round(h*e.renderer.getPixelRatio()))e.renderer.setSize(w,h,false);e.camera.aspect=w/h;e.camera.updateProjectionMatrix();e.camera.position.set(Math.sin(angle)*5.0,1.65,Math.cos(angle)*5.0);e.camera.lookAt(0,1.15,0);e.mixer.setTime(time);e.renderer.render(e.scene,e.camera);}requestAnimationFrame(tick);}requestAnimationFrame(tick);

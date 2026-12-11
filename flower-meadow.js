@@ -1,0 +1,138 @@
+import * as T from './three.module.js';
+
+export const TILE_SIZE=12;
+export function fieldHash(x,z,salt=0){let n=(Math.imul(x,374761393)^Math.imul(z,668265263)^salt)>>>0;n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;}
+
+function flowerGeometry(){
+  const positions=[],colors=[],petals=[];
+  const green=new T.Color('#496a47'),leaf=new T.Color('#70864c'),white=new T.Color('#fff8ff'),gold=new T.Color('#d9ad53');
+  function tri(a,b,c,color,petal=0){for(const p of [a,b,c]){positions.push(...p);colors.push(color.r,color.g,color.b);petals.push(petal);}}
+  for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3,p=[Math.cos(a)*.008,0,Math.sin(a)*.008],q=[Math.cos(b)*.008,0,Math.sin(b)*.008],r=[Math.cos(a)*.005,.5,Math.sin(a)*.005],s=[Math.cos(b)*.005,.5,Math.sin(b)*.005];tri(p,q,r,green);tri(r,q,s,green);}
+  for(const [y,sign] of [[.16,1],[.29,-1]]){const a=[0,y,0],b=[sign*.09,y+.035,.028],c=[sign*.15,y+.11,0],d=[sign*.07,y+.07,-.028];tri(a,b,c,leaf);tri(a,c,d,leaf);}
+  for(let i=0;i<7;i++){
+    const angle=i*Math.PI*2/7,shape=[[.025,-.018],[.075,-.047],[.135,-.039],[.16,0],[.135,.039],[.075,.047],[.025,.018]],center=[Math.cos(angle)*.083,.517,Math.sin(angle)*.083];
+    const ring=shape.map(([r,w])=>[Math.cos(angle)*r-Math.sin(angle)*w,.50+.025*(r/.16)**2+Math.abs(w)*.08,Math.sin(angle)*r+Math.cos(angle)*w]);
+    for(let k=0;k<ring.length;k++)tri(center,ring[k],ring[(k+1)%ring.length],white,1);
+  }
+  for(let i=0;i<10;i++){const a=i*Math.PI/5,b=(i+1)*Math.PI/5;tri([0,.543,0],[Math.cos(a)*.027,.514,Math.sin(a)*.027],[Math.cos(b)*.027,.514,Math.sin(b)*.027],gold);}
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('aPetal',new T.Float32BufferAttribute(petals,1));geometry.computeVertexNormals();return geometry;
+}
+
+export function createFlowerMeadow(scene,{mobile=false}={}){
+  const seasons={
+    spring:{palette:['#eab7d1','#caa7df','#eccee2','#f6e4ec','#bfa5e2','#dabeea'],ground:'#70866a',top:'#a5b4d8',horizon:'#eed7dd',low:'#d1bdd9',growth:1},
+    summer:{palette:['#fff4cb','#f2cf64','#fff9eb','#eedc8a','#f5e7b2','#ffffff'],ground:'#4d784d',top:'#79afd6',horizon:'#d2e8dc',low:'#b4cdb4',growth:1.15},
+    autumn:{palette:['#d8944d','#edbf65','#b9714d','#e4ae76','#f0d2a0','#dba56c'],ground:'#8a7454',top:'#a7a4ba',horizon:'#eed3ad',low:'#c7b092',growth:.82},
+    winter:{palette:['#869bce','#a094cd','#758cb9','#ad9bd5','#8cadd1','#b2a4d7'],ground:'#c4d2e2',top:'#8c9fbf',horizon:'#d8e0ec',low:'#c1cfdf',growth:.44}
+  };
+  let season='spring',isNight=false,timeOfDay='day';const growth={value:1},farA={value:new T.Color()},farB={value:new T.Color()};
+  const radius=mobile?2:3,count=mobile?112:256,tileCount=(radius*2+1)**2,time={value:0},petXZ={value:new T.Vector2()},palette=['#baa5e0','#a58ad1','#d3a5ce','#edc4d4','#f3e9df','#dbc7ef'].map(c=>new T.Color(c));
+  const geometry=flowerGeometry(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.uMeadowTime=time;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      uniform float uMeadowTime;uniform float uGrowth;uniform vec2 uPetXZ;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+      vBloomColor=aBloomColor;vPetal=aPetal;
+      vec2 rootXZ=modelMatrix[3].xz+instanceMatrix[3].xz;
+      float bend=pow(clamp(position.y/.54,0.,1.),2.);
+      float breeze=sin(uMeadowTime*1.25+rootXZ.x*.58+rootXZ.y*.29)*.037+sin(uMeadowTime*.7+rootXZ.y*.87)*.018;
+      transformed.y*=uGrowth;transformed.x+=breeze*bend;transformed.z+=breeze*.42*bend;
+      vec2 away=rootXZ-uPetXZ;float clearance=1.-smoothstep(.32,.92,length(away));
+      transformed.y*=1.-clearance*.78;transformed.xz+=normalize(away+vec2(.001))*clearance*.12*bend;
+      float placeClear=max(1.-smoothstep(2.8,3.2,distance(rootXZ,vec2(-8.,-8.))),1.-smoothstep(4.35,4.7,distance(rootXZ,vec2(9.,-7.))));
+      placeClear=max(placeClear,1.-smoothstep(2.6,3.,distance(rootXZ,vec2(0.,11.))));transformed.y*=1.-placeClear*.995;`);
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBloomColor;varying float vPetal;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vBloomColor,vPetal);');
+  };
+  material.customProgramCacheKey=()=> 'flower-meadow-wind-v1';
+  const pool=[],tiles=new Map(),dummy=new T.Object3D(),columns=Math.ceil(Math.sqrt(count));let currentX=Infinity,currentZ=Infinity,generation=0;
+  for(let n=0;n<tileCount;n++){
+    const geo=geometry.clone(),bloom=new T.InstancedBufferAttribute(new Float32Array(count*3),3);geo.setAttribute('aBloomColor',bloom);
+    const mesh=new T.InstancedMesh(geo,material,count);mesh.receiveShadow=true;mesh.castShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(6,.6,6),10);scene.add(mesh);pool.push({mesh,bloom,key:null});
+  }
+  function assign(tile,x,z){
+    tile.key=x+','+z;tile.mesh.name='flower-tile:'+tile.key;tile.mesh.position.set(x*TILE_SIZE,0,z*TILE_SIZE);
+    for(let i=0;i<count;i++){
+      const ix=x*columns+i%columns,iz=z*columns+Math.floor(i/columns),r=fieldHash(ix,iz,7),s=.85+fieldHash(ix,iz,13)*.85;
+      dummy.position.set(((i%columns)+.10+fieldHash(ix,iz,29)*.8)/columns*TILE_SIZE,-.012,((Math.floor(i/columns))+.10+fieldHash(ix,iz,47)*.8)/columns*TILE_SIZE);
+      dummy.rotation.set((r-.5)*.14,fieldHash(ix,iz,53)*Math.PI*2,(fieldHash(ix,iz,67)-.5)*.14);dummy.scale.setScalar(s);dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
+      const color=palette[Math.floor(fieldHash(Math.floor(ix/3),Math.floor(iz/3),97)*palette.length)];tile.bloom.setXYZ(i,color.r,color.g,color.b);
+    }
+    tile.mesh.instanceMatrix.needsUpdate=true;tile.bloom.needsUpdate=true;generation++;
+  }
+  const groundMaterial=new T.MeshStandardMaterial({color:'#667e65',roughness:1});
+  groundMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.uFarA=farA;shader.uniforms.uFarB=farB;
+    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMeadowPosition;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvMeadowPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec3 vMeadowPosition;uniform vec3 uFarA;uniform vec3 uFarB;
+      float meadowHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`)
+      .replace('#include <color_fragment>',`#include <color_fragment>
+      vec2 field=vMeadowPosition.xz*2.4,cell=floor(field),point=fract(field)-vec2(.15+.7*meadowHash(cell),.15+.7*meadowHash(cell+17.));
+      float d=length(point),aa=max(fwidth(d),.002),bloom=1.-smoothstep(.17-aa,.17+aa,d);
+      float distant=smoothstep(19.,34.,distance(cameraPosition.xz,vMeadowPosition.xz));
+      vec3 petal=mix(uFarA,uFarB,meadowHash(cell+4.));
+      diffuseColor.rgb*=.87+.14*sin(vMeadowPosition.x*.18)*sin(vMeadowPosition.z*.21);
+      diffuseColor.rgb=mix(diffuseColor.rgb,petal,bloom*distant*.9);`);
+  };
+  const ground=new T.Mesh(new T.PlaneGeometry(320,320),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
+  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color('#969fc4')},horizon:{value:new T.Color('#eed5d1')},low:{value:new T.Color('#c8b4ce')}},vertexShader:'varying vec3 vSky;void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 top;uniform vec3 horizon;uniform vec3 low;varying vec3 vSky;void main(){vec3 d=normalize(vSky);vec3 color=mix(horizon,top,smoothstep(0.,.8,d.y));color=mix(low,color,smoothstep(-.25,.03,d.y));float sun=max(dot(d,normalize(vec3(-.65,.20,-.72))),0.);color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);gl_FragColor=vec4(color,1.);#include <tonemapping_fragment>
+      #include <colorspace_fragment>}`});
+  // Shader includes need to start on their own preprocessor line.
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace(';#include',';\n#include');
+  // Fog is mixed in output color space by Three.js. Match it after the sky's
+  // tone/color transforms, otherwise equal hex colors still form a hard seam.
+  skyMaterial.uniforms.uHorizonOutput={value:new T.Color('#d4c2d4').convertLinearToSRGB()};
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('uniform vec3 top;','uniform vec3 uHorizonOutput;uniform vec3 top;').replace('#include <colorspace_fragment>}','#include <colorspace_fragment>\n gl_FragColor.rgb=mix(uHorizonOutput,gl_FragColor.rgb,smoothstep(.015,.26,d.y));\n}');
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);','color+=(1.-uNight)*(vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.));');
+  skyMaterial.uniforms.uNight={value:0};
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('uniform vec3 top;',`uniform float uNight;
+    float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    uniform vec3 top;`).replace('gl_FragColor=vec4(color,1.);',`
+    vec2 skyUV=vec2(atan(d.z,d.x)/6.2831853+.5,asin(clamp(d.y,-1.,1.))/3.14159265+.5);
+    vec2 cells=skyUV*vec2(720.,360.),cell=floor(cells),offset=fract(cells)-vec2(skyHash(cell+7.),skyHash(cell+19.));
+    float star=(1.-smoothstep(.015,.09,length(offset)))*step(.994,skyHash(cell))*smoothstep(.02,.35,d.y);
+    float moonDot=dot(d,normalize(vec3(-.28,.20,-.94)));
+    float moon=smoothstep(.99905,.99924,moonDot),halo=pow(max(moonDot,0.),120.);
+    vec3 nightColor=color+vec3(.64,.74,1.)*star*1.7+vec3(.055,.072,.13)*halo+vec3(.78,.83,1.)*moon;
+    color=mix(color,nightColor,uNight);gl_FragColor=vec4(color,1.);`);
+  const sky=new T.Mesh(new T.SphereGeometry(180,32,16),skyMaterial);sky.renderOrder=-10;scene.add(sky);
+  const motesCount=mobile?100:260,motesGeometry=new T.BufferGeometry(),motesPositions=new Float32Array(motesCount*3),motesBase=[];
+  for(let i=0;i<motesCount;i++){const p=[(fieldHash(i,3)-.5)*70,fieldHash(i,7)*3.5,(fieldHash(i,11)-.5)*70];motesBase.push(p);motesPositions.set(p,i*3);}motesGeometry.setAttribute('position',new T.BufferAttribute(motesPositions,3));
+  const motesMaterial=new T.PointsMaterial({color:'#fff1cb',size:.035,transparent:true,opacity:.5,depthWrite:false});const motes=new T.Points(motesGeometry,motesMaterial);scene.add(motes);
+  motesMaterial.blending=T.AdditiveBlending;
+  motesMaterial.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat glow=1.-smoothstep(.05,.5,length(gl_PointCoord-.5));diffuseColor.a*=glow;');};
+  function setNight(on){
+    isNight=on;const cfg=seasons[season];
+    skyMaterial.uniforms.uHorizonOutput.value.copy(scene.fog?.color||new T.Color('#d4c2d4')).convertLinearToSRGB();
+    skyMaterial.uniforms.uNight.value=on?1:0;
+    const periodSky=timeOfDay==='dawn'?{top:'#949fc9',horizon:'#f1c5c5',low:'#c8b5d5'}:timeOfDay==='sunset'?{top:'#777398',horizon:'#f0ad83',low:'#b58caa'}:cfg;
+    for(const [key,night] of [['top','#050b21'],['horizon','#1d2445'],['low','#121a30']])skyMaterial.uniforms[key].value.set(on?night:periodSky[key]);
+    groundMaterial.color.set(cfg.ground);if(on)groundMaterial.color.multiplyScalar(season==='winter'?.7:.65);
+    material.emissive.set(on?'#15132a':'#000000');material.emissiveIntensity=on?.18:0;
+    const snow=season==='winter';motesMaterial.color.set(snow?'#f2f7ff':on?'#dfefad':season==='autumn'?'#e6b969':'#fff1cb');motesMaterial.size=snow?.065:on?.085:.035;motesMaterial.opacity=snow?.8:on?.9:.5;
+  }
+  function setSeason(next){
+    if(!Object.hasOwn(seasons,next))return false;season=next;const cfg=seasons[season];
+    cfg.palette.forEach((c,i)=>palette[i].set(c));growth.value=cfg.growth;
+    farA.value.set(cfg.palette[0]);farB.value.set(cfg.palette[2]);
+    material.color.set(season==='winter'?'#dae4ee':season==='autumn'?'#e0c5a0':'#ffffff');
+    for(const tile of tiles.values()){const [x,z]=tile.key.split(',').map(Number);assign(tile,x,z);}
+    setNight(isNight);return true;
+  }
+  function setTimeOfDay(value){if(!['dawn','day','sunset','night'].includes(value))return false;timeOfDay=value;setNight(value==='night');return true;}
+  function update(player,seconds,viewCenter=player){
+    time.value=seconds;petXZ.value.set(player.x,player.z);const x=Math.floor(viewCenter.x/TILE_SIZE),z=Math.floor(viewCenter.z/TILE_SIZE);
+    if(x!==currentX||z!==currentZ){
+      const desired=new Set();for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)desired.add((x+dx)+','+(z+dz));
+      const free=pool.filter(tile=>!desired.has(tile.key));for(const key of tiles.keys())if(!desired.has(key))tiles.delete(key);
+      for(const key of desired)if(!tiles.has(key)){const [ix,iz]=key.split(',').map(Number),tile=free.pop();assign(tile,ix,iz);tiles.set(key,tile);}
+      currentX=x;currentZ=z;ground.position.x=x*TILE_SIZE;ground.position.z=z*TILE_SIZE;motes.position.set(x*TILE_SIZE,0,z*TILE_SIZE);
+    }
+    sky.position.set(viewCenter.x,0,viewCenter.z);
+    for(let i=0;i<motesCount;i++){const p=motesBase[i],snow=season==='winter';motesPositions[i*3]=p[0]*(snow?.45:1)+Math.sin(seconds*.18+i)*.55;motesPositions[i*3+1]=snow?4.8-((p[1]+seconds*.21)%4.6):.2+(p[1]+seconds*.035)%3.5;motesPositions[i*3+2]=p[2]*(snow?.45:1)+Math.cos(seconds*.12+i)*.4;}motesGeometry.attributes.position.needsUpdate=true;
+  }
+  update(new T.Vector3(),0);
+  setSeason('spring');
+  return {update,setNight,setSeason,setTimeOfDay,stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
+}

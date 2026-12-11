@@ -1,0 +1,10 @@
+{
+  "name": "violet-lantern-garden",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A seasonal 3D flower meadow and animated companion",
+  "scripts": {
+    "dev": "node tools/serve.cjs",
+    "test": "node tests/navigation.test.mjs"
+  }
+}
