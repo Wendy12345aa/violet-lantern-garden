@@ -44,8 +44,11 @@ export function stabilizeFace(model){
   const head=mesh.skeleton.bones.findIndex(b=>/Head$/.test(b.name));
   if(head<0)return;
   for(let i=0;i<p.count;i++){
-   const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
-   const edge=Math.min((.235-x)/.05,(y-1.345)/.035,(z-.025)/.085,1);
+   const y=p.getY(i),z=p.getZ(i);
+   // Keep the entire head silhouette together, including fringe and ornaments.
+   // Blend down the back locks over a longer distance than the chin.
+   const front=Math.max(0,Math.min(1,(z+.12)/.22));
+   const edge=Math.min(1,(y-(1.305+.03*front))/(.075-.04*front));
    if(edge<=0)continue;
    const blend=edge*edge*(3-2*edge);
    let slot=4*i;

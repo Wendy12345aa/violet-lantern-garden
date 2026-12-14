@@ -21,7 +21,7 @@ export function createConversationPose(model){
    if(!head||weight<.001)return;
    model.updateWorldMatrix(true,true);head.getWorldPosition(headPoint);
    const bearing=Math.atan2(camera.position.x-headPoint.x,camera.position.z-headPoint.z),difference=Math.atan2(Math.sin(bearing-actorYaw),Math.cos(bearing-actorYaw));
-   const yaw=T.MathUtils.clamp(difference,-.36,.36)*weight*(moving?.45:1);
+   const yaw=T.MathUtils.clamp(difference,-.19,.19)*weight*(moving?.45:1);
    save(head);head.getWorldQuaternion(world);head.parent.getWorldQuaternion(parent);
    turn.setFromAxisAngle(axis,yaw);head.quaternion.copy(parent.invert().multiply(turn.multiply(world)));
    // One restrained nod and a small wrist/forearm gesture, on top of the active clip.

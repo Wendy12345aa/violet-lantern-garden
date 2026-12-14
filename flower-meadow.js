@@ -116,9 +116,47 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       float rim=smoothstep(.43,.56,veil)*(1.-smoothstep(.56,.68,veil));
       vec3 lit=uCloudTint*(.57+.42*veil+rim*.48);
       color=mix(color,lit,cloud*mix(.78,.42,uNight));
-      color+=uNight*vec3(.035,.024,.075)*pow(max(0.,1.-abs(d.y-.24-.12*d.x)*4.),3.)*puff(uv*.6);
+      // Continuous direction-space waves avoid seams when orbiting the camera.
+      float phase=uSkyTime*.046;
+      float wave=.145+.032*sin(5.*d.x+2.*d.z+phase)+.022*sin(9.*d.z-3.*d.x-phase*.7);
+      float h=d.y-wave;
+      float ribbon=exp(-abs(h)*17.)+.42*exp(-abs(h-.062)*33.);
+      float folds=puff(d.xz*vec2(18.,13.)+vec2(phase,0.));
+      float tint=.5+.5*sin(5.*d.x-4.*d.z+phase);
+      vec3 aurora=mix(vec3(.126,.047,.24),vec3(.023,.165,.205),tint);
+      color+=uNight*aurora*ribbon*(.34+.66*folds)*(1.-moon);
+      vec2 dust=skyUV*vec2(1100.,550.);
+      vec2 tile=floor(dust);
+      float seed=skyHash(tile);
+      float speck=1.-smoothstep(.012,.16,length(fract(dust)-vec2(skyHash(tile+4.),skyHash(tile+17.))));
+      color+=uNight*vec3(.68,.72,1.)*speck*step(.97,seed)*(.52+.36*sin(uSkyTime*1.3+seed*1800.))*(.25+ribbon);
+      color+=(1.-uNight)*mix(vec3(.13,.045,.11),vec3(.06,.08,.17),tint)*ribbon*(.25+rim);
+      color+=uNight*vec3(.085,.06,.14)*pow(max(moonDot,0.),38.);
     }
   `).replace('smoothstep(.015,.26,d.y)','smoothstep(.01,.17,d.y)');
+  // Distant panorama in display space, fading to the exact meadow fog.
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('smoothstep(.01,.17,d.y));',`smoothstep(.01,.17,d.y));
+    if(d.y>0. && d.y<.18){
+      vec2 bearing=normalize(d.xz);
+      float ridge=.055+.069*abs(puff(bearing*5.2)*2.-1.)+.028*puff(bearing*17.)+.009*puff(bearing*64.)+.003*puff(bearing*180.);
+      float slope=puff(bearing*27.+vec2(d.y*36.,d.y*15.));
+      float crag=puff(bearing*112.+vec2(d.y*80.,-d.y*48.));
+      float snow=smoothstep(.082,.09,d.y+.034*(slope-.5)+.017*(crag-.5));
+      vec3 rock=mix(vec3(.38,.414,.555),vec3(.13,.16,.28),uNight);
+      vec3 ice=mix(vec3(.98,.94,.985),vec3(.43,.5,.69),uNight);
+      vec3 mountain=mix(rock,ice,snow)*(.69+.36*slope+.09*crag);
+      float farMask=1.-smoothstep(ridge-.0015,ridge+.0015,d.y);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uHorizonOutput,mountain,.76),farMask*smoothstep(.005,.085,d.y));
+      float hill=.014+.046*puff(bearing*6.+17.)+.009*puff(bearing*32.);
+      float treeX=skyUV.x*870.+.32*sin(skyUV.x*6.2831853*157.);
+      float treeH=.003+.012*skyHash(vec2(floor(treeX),3.));
+      float tip=hill+treeH*(1.-abs(fract(treeX)-.5)*1.65);
+      float grove=skyUV.x*624.+.43;
+      tip=max(tip,hill+.009*puff(bearing*38.)+(.003+.009*skyHash(vec2(floor(grove),7.)))*(1.-abs(fract(grove)-.5)*1.8));
+      vec3 pine=mix(vec3(.19,.31,.33),vec3(.035,.064,.125),uNight);
+      float woods=(1.-smoothstep(tip-.001,tip+.001,d.y))*smoothstep(.0,.068,d.y);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uHorizonOutput,pine,.64),woods);
+    }`);
   const sky=new T.Mesh(new T.SphereGeometry(180,32,16),skyMaterial);sky.renderOrder=-10;scene.add(sky);
   const motesCount=mobile?100:260,motesGeometry=new T.BufferGeometry(),motesPositions=new Float32Array(motesCount*3),motesBase=[];
   for(let i=0;i<motesCount;i++){const p=[(fieldHash(i,3)-.5)*70,fieldHash(i,7)*3.5,(fieldHash(i,11)-.5)*70];motesBase.push(p);motesPositions.set(p,i*3);}motesGeometry.setAttribute('position',new T.BufferAttribute(motesPositions,3));
