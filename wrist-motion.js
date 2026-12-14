@@ -34,3 +34,28 @@ export function bindLeftFingers(model){
   j.needsUpdate=w.needsUpdate=true;
  });
 }
+
+// Violet Blossom bind coordinates. Keep cheeks and chin rigid with the skull,
+// fading into the neck and side locks outside the facial surface.
+export function stabilizeFace(model){
+ model.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh)return;
+  const {position:p,skinIndex:j,skinWeight:w}=mesh.geometry.attributes;
+  const head=mesh.skeleton.bones.findIndex(b=>/Head$/.test(b.name));
+  if(head<0)return;
+  for(let i=0;i<p.count;i++){
+   const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i);
+   const edge=Math.min((.235-x)/.05,(y-1.345)/.035,(z-.025)/.085,1);
+   if(edge<=0)continue;
+   const blend=edge*edge*(3-2*edge);
+   let slot=4*i;
+   for(let k=4*i;k<4*i+4;k++){
+    if(j.array[k]===head){slot=k;break;}
+    if(w.array[k]<w.array[slot])slot=k;
+   }
+   for(let k=4*i;k<4*i+4;k++)w.array[k]*=1-blend;
+   j.array[slot]=head;w.array[slot]+=blend;
+  }
+  j.needsUpdate=w.needsUpdate=true;
+ });
+}
