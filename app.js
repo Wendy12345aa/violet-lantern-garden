@@ -204,6 +204,32 @@ $('weather').onchange=()=>{weather.setMode($('weather').value);try{localStorage.
 try{const savedWeather=localStorage.getItem('violet-weather');if(weather.setMode(savedWeather))$('weather').value=savedWeather;}catch{}
 
 
+// Keep the menu controls as the single source of scene and movement changes.
+const quickItems=$('quick-items'),quickFold=$('quick-fold');
+for(const [id,label] of [['season','季节'],['night','时段'],['weather','天气']]){
+ const source=$(id),wrap=document.createElement('label'),select=source.cloneNode(true);
+ select.id='quick-'+id;select.className='';select.value=source.value;
+ select.setAttribute('aria-label','快捷'+label);
+ if(id==='weather')select.querySelector('[value="auto"]').textContent='自动';
+ wrap.title=label;wrap.append(select);quickItems.append(wrap);
+ select.onchange=()=>{source.value=select.value;source.dispatchEvent(new Event('change',{bubbles:true}));};
+ source.addEventListener('change',()=>{select.value=source.value;});
+}
+for(const [id,label] of [['run','跑步'],['roam','漫游']]){
+ const source=$(id),button=document.createElement('button');
+ button.id='quick-'+id;button.type='button';button.textContent=label;
+ const sync=()=>{button.disabled=source.disabled;button.setAttribute('aria-pressed',source.getAttribute('aria-pressed')||'false');};
+ new MutationObserver(sync).observe(source,{attributes:true,attributeFilter:['disabled','aria-pressed']});
+ button.onclick=()=>source.click();sync();quickItems.append(button);
+}
+function foldQuick(folded){
+ quickItems.hidden=folded;quickFold.textContent=folded?'快捷':'›';
+ quickFold.setAttribute('aria-expanded',String(!folded));
+ quickFold.title=folded?'展开快捷操作':'收起快捷操作';quickFold.setAttribute('aria-label',quickFold.title);
+}
+try{foldQuick(localStorage.getItem('violet-quick-fold')==='1');}catch{foldQuick(false);}
+quickFold.onclick=()=>{foldQuick(!quickItems.hidden);try{localStorage.setItem('violet-quick-fold',quickItems.hidden?'1':'0');}catch{}};
+
 const ring=mesh(new T.TorusGeometry(.27,.018,8,40),new T.MeshBasicMaterial({color:'#e4c480'}),scene,0,.035,0);ring.rotation.x=Math.PI/2;ring.visible=false;
 const fullDistance=()=>innerWidth<650?4.8:6.3;
 let route=[];let target=new T.Vector3(),angle=.23,elevation=.18,distance=fullDistance(),follow=true,roam=true,portrait=false,nextRoam=0,jumpStart=-10;const keys=new Set(),clock=new T.Clock();let t=0,atmosphereTime=0;const center=new T.Vector3(0,1.15,0),viewAnchor=new T.Vector3(0,1.15,0),ray=new T.Raycaster(),pointer=new T.Vector2();

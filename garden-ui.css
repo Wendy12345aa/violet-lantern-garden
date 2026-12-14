@@ -33,3 +33,19 @@ body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif}header{top
 
 /* A fading ground shade supports text over white flowers without another panel. */
 body::after{content:"";position:fixed;inset:auto 0 0;height:155px;background:linear-gradient(0deg,rgba(18,15,26,.48),rgba(18,15,26,.16) 48%,transparent);pointer-events:none;z-index:1}.photo-mode::after{display:none}
+
+/* Single quiet strip, native pickers and independent movement switches. */
+.garden-quick,#quick-items,.garden-quick label{display:flex;align-items:center}
+.garden-quick{position:fixed;z-index:5;right:max(24px,env(safe-area-inset-right));top:max(22px,env(safe-area-inset-top));padding:2px 6px;background:linear-gradient(105deg,#211d2bd9,#211d2bbd);border:1px solid #c6b1cf30;border-radius:16px 4px;color:#eee6f1;box-shadow:0 2px 12px #130d221a}
+.garden-quick button,.garden-quick select{font:13px/1.4 system-ui;min-height:38px;min-width:38px;padding:0 10px;background:none!important;border:0;border-radius:0;color:inherit!important;max-width:none;cursor:pointer}
+.garden-quick select{appearance:none;padding-right:18px;width:56px}
+.garden-quick #quick-season{width:44px}
+.garden-quick label{position:relative}
+.garden-quick label::after{content:"";position:absolute;right:8px;top:16px;width:4px;height:4px;border:solid #cabbd1;border-width:0 1px 1px 0;transform:rotate(45deg);pointer-events:none}
+.garden-quick label:last-of-type{margin-right:5px;border-right:1px solid #c7b9d43d;padding-right:5px}
+.garden-quick label:last-of-type::after{right:13px}
+.garden-quick button[aria-pressed=true]{color:#ffe1ab!important;box-shadow:inset 0 -2px #d6b67a}
+.garden-quick button:hover,.garden-quick select:hover{color:#fff3cf!important}
+.garden-quick #quick-fold[aria-expanded=true]{font:21px Georgia;min-width:30px;padding:0 6px;color:#d4c6dc!important}
+#quick-items[hidden],.photo-mode .garden-quick,.controls-open .garden-quick{display:none}
+@media(max-width:600px){.garden-quick{right:10px;top:max(12px,env(safe-area-inset-top));padding:1px 3px}.garden-quick button{padding:0 6px}.garden-quick select{padding-left:6px;width:52px}.garden-quick #quick-season{width:39px}header{top:65px}}
