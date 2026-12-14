@@ -76,7 +76,7 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       diffuseColor.rgb=mix(diffuseColor.rgb,petal,bloom*distant*.9);`);
   };
   const ground=new T.Mesh(new T.PlaneGeometry(320,320),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
-  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color('#969fc4')},horizon:{value:new T.Color('#eed5d1')},low:{value:new T.Color('#c8b4ce')}},vertexShader:'varying vec3 vSky;void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 top;uniform vec3 horizon;uniform vec3 low;varying vec3 vSky;void main(){vec3 d=normalize(vSky);vec3 color=mix(horizon,top,smoothstep(0.,.8,d.y));color=mix(low,color,smoothstep(-.25,.03,d.y));float sun=max(dot(d,normalize(vec3(-.65,.20,-.72))),0.);color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);gl_FragColor=vec4(color,1.);#include <tonemapping_fragment>
+  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color('#969fc4')},horizon:{value:new T.Color('#eed5d1')},low:{value:new T.Color('#c8b4ce')}},vertexShader:'varying vec3 vSky;void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 top;uniform vec3 horizon;uniform vec3 low;varying vec3 vSky;void main(){vec3 d=normalize(vSky);vec3 color=mix(horizon,top,smoothstep(0.,.46,d.y));color=mix(low,color,smoothstep(-.25,.03,d.y));float sun=max(dot(d,normalize(vec3(-.65,.20,-.72))),0.);color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);gl_FragColor=vec4(color,1.);#include <tonemapping_fragment>
       #include <colorspace_fragment>}`});
   // Shader includes need to start on their own preprocessor line.
   skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace(';#include',';\n#include');
@@ -96,6 +96,29 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     float moon=smoothstep(.99905,.99924,moonDot),halo=pow(max(moonDot,0.),120.);
     vec3 nightColor=color+vec3(.64,.74,1.)*star*1.7+vec3(.055,.072,.13)*halo+vec3(.78,.83,1.)*moon;
     color=mix(color,nightColor,uNight);gl_FragColor=vec4(color,1.);`);
+  skyMaterial.uniforms.uSkyTime=time;
+  skyMaterial.uniforms.uCloudTint={value:new T.Color()};
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('uniform float uNight;',`
+    uniform float uNight,uSkyTime;
+    uniform vec3 uCloudTint;
+    float puffHash(vec2 p){vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    float puff(vec2 p){
+      vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(puffHash(i),puffHash(i+vec2(1,0)),f.x),
+                 mix(puffHash(i+vec2(0,1)),puffHash(i+1.),f.x),f.y);
+    }
+  `).replace('color=mix(color,nightColor,uNight);',`
+    color=mix(color,nightColor,uNight);
+    if(d.y>.012){
+      vec2 uv=d.xz/(d.y+.09)*1.35+vec2(uSkyTime*.009,0.);
+      float veil=.53*puff(uv)+.27*puff(uv*2.13+3.)+.14*puff(uv*4.37)+.06*puff(uv*9.1);
+      float cloud=smoothstep(.43,.69,veil)*smoothstep(.012,.12,d.y);
+      float rim=smoothstep(.43,.56,veil)*(1.-smoothstep(.56,.68,veil));
+      vec3 lit=uCloudTint*(.57+.42*veil+rim*.48);
+      color=mix(color,lit,cloud*mix(.78,.42,uNight));
+      color+=uNight*vec3(.035,.024,.075)*pow(max(0.,1.-abs(d.y-.24-.12*d.x)*4.),3.)*puff(uv*.6);
+    }
+  `).replace('smoothstep(.015,.26,d.y)','smoothstep(.01,.17,d.y)');
   const sky=new T.Mesh(new T.SphereGeometry(180,32,16),skyMaterial);sky.renderOrder=-10;scene.add(sky);
   const motesCount=mobile?100:260,motesGeometry=new T.BufferGeometry(),motesPositions=new Float32Array(motesCount*3),motesBase=[];
   for(let i=0;i<motesCount;i++){const p=[(fieldHash(i,3)-.5)*70,fieldHash(i,7)*3.5,(fieldHash(i,11)-.5)*70];motesBase.push(p);motesPositions.set(p,i*3);}motesGeometry.setAttribute('position',new T.BufferAttribute(motesPositions,3));
@@ -106,6 +129,7 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     isNight=on;const cfg=seasons[season];
     skyMaterial.uniforms.uHorizonOutput.value.copy(scene.fog?.color||new T.Color('#d4c2d4')).convertLinearToSRGB();
     skyMaterial.uniforms.uNight.value=on?1:0;
+    skyMaterial.uniforms.uCloudTint.value.set(on?'#756b99':timeOfDay==='sunset'?'#ffdfbb':timeOfDay==='dawn'?'#ffd7de':'#fffaf4');
     const periodSky=timeOfDay==='dawn'?{top:'#949fc9',horizon:'#f1c5c5',low:'#c8b5d5'}:timeOfDay==='sunset'?{top:'#777398',horizon:'#f0ad83',low:'#b58caa'}:cfg;
     for(const [key,night] of [['top','#050b21'],['horizon','#1d2445'],['low','#121a30']])skyMaterial.uniforms[key].value.set(on?night:periodSky[key]);
     groundMaterial.color.set(cfg.ground);if(on)groundMaterial.color.multiplyScalar(season==='winter'?.7:.65);

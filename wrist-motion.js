@@ -9,3 +9,28 @@ export function stabilizeWristClips(clips){
   return clip;
  });
 }
+
+// Same bind-space palm region as the Violet Blossom texture bake.
+// Distal vertices were following the sleeve tip instead of the wrist.
+export function bindLeftFingers(model){
+ model.traverse(mesh=>{
+  if(!mesh.isSkinnedMesh)return;
+  const {position:p,skinIndex:j,skinWeight:w}=mesh.geometry.attributes;
+  const hand=mesh.skeleton.bones.findIndex(b=>/LeftHand$/.test(b.name));
+  if(hand<0)return;
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+   if(x<=.405||y<=.72||y>=.91||z<=-.04)continue;
+   const blend=Math.min(1,(x-.405)/.025,(.91-y)/.04,(z+.04)/.025);
+   let slot=0;
+   for(let k=0;k<4;k++){
+    if(j.array[4*i+k]===hand){slot=k;break;}
+    if(w.array[4*i+k]<w.array[4*i+slot])slot=k;
+   }
+   const index=4*i+slot,old=w.array[index];
+   for(let k=0;k<4;k++)w.array[4*i+k]*=1-blend;
+   j.array[index]=hand;w.array[index]=old*(1-blend)+blend;
+  }
+  j.needsUpdate=w.needsUpdate=true;
+ });
+}
