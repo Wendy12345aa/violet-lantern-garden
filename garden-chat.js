@@ -1,4 +1,4 @@
-export function mountChat(endpoint,getContext,onOpen){
+export function mountChat(endpoint,getContext,onOpen,onNotice,onReply){
  const el=id=>document.getElementById('chat-'+id);
  const panel=el('panel'),toggle=el('toggle'),input=el('input'),send=el('send'),log=el('log'),status=el('status');
  const history=[];
@@ -29,7 +29,7 @@ export function mountChat(endpoint,getContext,onOpen){
   e.preventDefault();const message=input.value.trim();
   if(!message||pending||composing||Date.now()<until)return;
   const controller=new AbortController();pending=controller;until=Date.now()+8000;
-  const mine=bubble(message,true);input.value='';input.readOnly=true;status.textContent='紫灯正在回信…';update();
+  onNotice?.();const mine=bubble(message,true);input.value='';input.readOnly=true;status.textContent='紫灯正在回信…';update();
   const timeout=setTimeout(()=>controller.abort(),28000);
   try{
    const response=await fetch(new URL('/chat',endpoint),{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,cache:'no-store',
@@ -42,7 +42,7 @@ export function mountChat(endpoint,getContext,onOpen){
    }
    if(!response.ok||typeof data.reply!=='string'||!data.reply.trim())throw Error();
    history.push({user:message,reply:data.reply});if(history.length>3)history.shift();
-   bubble(data.reply);status.textContent='';
+   bubble(data.reply);if(!panel.hidden)onReply?.(data.reply);status.textContent='';
   }catch{
    if(pending!==controller)return;
    mine.remove();input.value=message;

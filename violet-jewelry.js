@@ -8,23 +8,47 @@ export function addVioletJewelry(model){
  const index=skin.skeleton.bones.findIndex(b=>/Head$/.test(b.name));
  if(index<0)return;
  // Tint only the light skin texels, before scene lighting and tone mapping.
+ const expression={value:new T.Vector3()};
  const mat=skin.material,previous=mat.onBeforeCompile;
  mat.onBeforeCompile=shader=>{
   previous.call(mat,shader);
   shader.vertexShader='varying vec3 vPortrait;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPortrait=position;');
-  shader.fragmentShader='varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.uniforms.violetExpression=expression;
+  shader.fragmentShader='uniform vec3 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 face=vec3(abs(vPortrait.x),vPortrait.y,vPortrait.z);
    float skinMask=smoothstep(.075,.14,face.z)*smoothstep(1.345,1.39,face.y)*(1.-smoothstep(1.54,1.62,face.y))*(1.-smoothstep(.135,.19,face.x));
    skinMask*=smoothstep(.16,.48,diffuseColor.r)*smoothstep(-.09,.03,diffuseColor.r-diffuseColor.b);
    skinMask*=smoothstep(.033,.052,length((face.xy-vec2(.077,1.449))*vec2(1.,1.22)));
    float blush=1.-smoothstep(.0,.053,length((face.xy-vec2(.097,1.404))*vec2(1.,1.7)));
    diffuseColor.rgb*=mix(vec3(1.),vec3(.99,.77,.64)-blush*vec3(.0,.13,.055),skinMask);
+   // Coordinates in the original face texture projection, in millimetres.
+   if(face.z>.105 && face.y>1.335 && face.y<1.51 && face.x<.14){
+    vec2 eye=(face.xy-vec2(.079,1.45))*1000.;
+    float blink=violetExpression.x, smile=violetExpression.y;
+    vec3 skinTone=vec3(.95,.57,.49);
+    float lid=38.-blink*36.+smile*4.-.009*eye.x*eye.x;
+    float oval=1.-smoothstep(.92,1.04,length(eye/vec2(43.,36.)));
+    float cover=oval*max(smoothstep(-2.,2.,eye.y-lid),smoothstep(-2.,2.,lid-38.*(1.-blink)-eye.y))*smoothstep(.0,.2,blink);
+    float lash=(1.-smoothstep(1.,3.4,abs(eye.y-lid)))*oval*smoothstep(.05,.35,blink);
+    diffuseColor.rgb=mix(diffuseColor.rgb,skinTone,cover);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.026,.03),lash);
+    vec2 mouth=(face.xy-vec2(0.,1.37))*1000.;
+    float mouthWeight=max(smile,violetExpression.z);
+    float lipMask=1.-smoothstep(.64,1.,length(mouth/vec2(26.,12.)));
+    float curve=smile*(.018*mouth.x*mouth.x-2.);
+    float lip=length(vec2(mouth.x/(14.+5.*smile),(mouth.y-curve)/(1.6+5.*violetExpression.z)));
+    vec3 tint=mix(skinTone,vec3(.29,.065,.07),1.-smoothstep(.76,1.17,lip));
+    diffuseColor.rgb=mix(diffuseColor.rgb,tint,lipMask*smoothstep(.0,.45,mouthWeight));
+   }
   `);
  };
  const root=new T.Group();
  root.name='Violet filigree';
  root.applyMatrix4(skin.skeleton.boneInverses[index].clone().multiply(skin.bindMatrix));
  skin.skeleton.bones[index].add(root);
+ // Recessed opaque backing follows the head bone through turns.
+ const backing=new T.Mesh(new T.SphereGeometry(1,20,14),new T.MeshStandardMaterial({color:0xe6a58f}));
+ backing.position.set(0,1.463,.065);backing.scale.set(.118,.082,.062);root.add(backing);
  const gold=new T.MeshStandardMaterial({color:0xf0b65c,metalness:.48,roughness:.31,emissive:0x573110});
  const pale=new T.MeshStandardMaterial({color:0xffda88,metalness:.27,roughness:.38,emissive:0x613708});
  const jade=new T.MeshStandardMaterial({color:0x4ebed4,roughness:.19,emissive:0x074258});
@@ -69,4 +93,17 @@ export function addVioletJewelry(model){
   bead(root,gold,x,y,z,.012,.015,.012);
   bead(root,i?jade:amethyst,x,y-.028,z,.012,.023,.012);
  }
+ let nextBlink=2.7,look=-100,voice=-100,duration=0;
+ const ease=T.MathUtils.smoothstep;
+ return {
+  notice(time){look=time;},
+  speak(time,line){voice=time;duration=T.MathUtils.clamp(line.length*.14,1.2,4.2);},
+  update(time){
+   if(time>nextBlink+.24)nextBlink=time+2.6+Math.random()*3.8;
+   const b=time-nextBlink,a=time-look,v=time-voice;
+   const smile=Math.max(ease(a,.48,.95)*(1-ease(a,2.3,3.2)),.64*ease(v,.35,.85)*(1-ease(v,duration,duration+.7)));
+   const talk=ease(v,0,.14)*(1-ease(v,duration-.24,duration))*(.48+.32*Math.sin(22*v)+.19*Math.sin(13*v));
+   expression.value.set(ease(b,0,.085)*(1-ease(b,.105,.24)),smile,talk);
+  }
+ };
 }

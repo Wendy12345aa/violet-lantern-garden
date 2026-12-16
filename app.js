@@ -1,5 +1,5 @@
-import {mountChat} from './garden-chat.js';
-import {addVioletJewelry} from './violet-jewelry.js';
+import {mountChat} from './garden-chat.js?rev=expression';
+import {addVioletJewelry} from './violet-jewelry.js?rev=expression';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
 import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';
@@ -108,7 +108,7 @@ function startQuiet(){lastPlayerChoice='quiet';if(!progress.snapshot().quietUnlo
 const naturalPauses=createNaturalPauses();let naturalPause=null,naturalPose=null;
 
 $('memory-reset').onclick=()=>{memory.clear();$('memory-note').textContent='记忆已清除';showSpeech('好，我们从今天重新认识。',{offerReplies:false});};
-let speechTimer,speechHead=null,conversationPose=null,speechPauseUntil=0,quietUntil=0;
+let expressions,speechTimer,speechHead=null,conversationPose=null,speechPauseUntil=0,quietUntil=0;
 const speechPoint=new T.Vector3();
 function positionSpeech(){
  const bubble=$('companion-speech');if(bubble.hidden)return;
@@ -124,7 +124,7 @@ function showSpeech(line,{offerReplies=true,pause=true}={}){
  if(offerReplies)for(const choice of replyChoices(sceneContext().place).map((choice,i)=>i===0&&progress.snapshot().quietUnlocked&&companionState.moodName==='安静'?{id:'quiet',label:'安静待会儿',line:'好，我们安静待一会儿。'}:choice)){
   const button=document.createElement('button');button.type='button';button.textContent=choice.label;button.dataset.reply=choice.id;button.onclick=()=>respondToSpeech(choice);replies.append(button);
  }
- replies.hidden=!offerReplies;conversationPose?.trigger(t);
+ expressions?.speak(t,line);replies.hidden=!offerReplies;conversationPose?.trigger(t);
  if(pause&&roam&&!visit)speechPauseUntil=t+3.2;
  positionSpeech();clearTimeout(speechTimer);speechTimer=setTimeout(()=>bubble.hidden=true,offerReplies?14000:6500);
 }
@@ -173,7 +173,7 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   const model=gltf.scene;model.traverse(o=>{if(o.isMesh){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){material.color.set('#ffffff');}o.castShadow=true;o.receiveShadow=false;}});
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),scale=2.3/size.y;
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);riggedModel.add(model);model.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))speechHead=o;});naturalPose=createNaturalPose(model);conversationPose=createConversationPose(model);applyRestPose=createRestPose(model,{seatOrigin:new T.Vector3(-8,.77,-7.85)});
-  bindLeftFingers(model);stabilizeFace(model);addVioletJewelry(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);for(const clip of stabilizeWristClips(gltf.animations)){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
+  bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);for(const clip of stabilizeWristClips(gltf.animations)){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
   skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
 },undefined,error=>{console.error('Rigged GLB load failed',error);rigFailed=true;selectModel();});
@@ -207,7 +207,13 @@ try{const savedWeather=localStorage.getItem('violet-weather');if(weather.setMode
 
 
 // Keep the menu controls as the single source of scene and movement changes.
-const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>keys.clear());
+const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>keys.clear(),()=>{
+ conversationPose?.trigger(t);expressions?.notice(t);
+ if(!visit&&!gesture)speechPauseUntil=t+3.2;
+},line=>{
+ conversationPose?.trigger(t);expressions?.speak(t,line);
+ if(!visit&&!gesture)speechPauseUntil=t+3.2;
+});
 const quickItems=$('quick-items'),quickFold=$('quick-fold');
 for(const [id,label] of [['season','季节'],['night','时段'],['weather','天气']]){
  const source=$(id),wrap=document.createElement('label'),select=source.cloneNode(true);
@@ -315,6 +321,7 @@ conversationPose?.reset();naturalPose?.reset();
 if(mixer&&selectedModel==='rigged'){applyRestPose?.reset?.();setAction(seatingActive?'IdleBreathing':moving?(isRunning?'Running':'Walking'):gesture||'IdleBreathing');mixer.update(motionDt);}updateVisit(motionDt,moving);
 if(!photoMode&&t<speechPauseUntil&&!seatingActive){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
 if(selectedModel==='rigged')naturalPose?.update(naturalPause);
+expressions?.update(t);
 if(selectedModel==='rigged')conversationPose?.update(t,motionDt,camera,pet.rotation.y,{moving,seated:seatingActive});
 if(!document.hidden&&!photoMode&&rigReady&&selectedModel==='rigged')progress.update(dt,{moving,running:isRunning,resting:seatingActive&&restAmount>.8,quiet:t<quietUntil,weather:weather.state().current,...sceneContext()});
 if(t>=nextProgressRefresh){companionState=progress.snapshot();nextProgressRefresh=t+.5;renderJourneyHUD(companionState);if($('journal').open)renderJournal(companionState);}
