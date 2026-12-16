@@ -49,3 +49,21 @@ body::after{content:"";position:fixed;inset:auto 0 0;height:155px;background:lin
 .garden-quick #quick-fold[aria-expanded=true]{font:21px Georgia;min-width:30px;padding:0 6px;color:#d4c6dc!important}
 #quick-items[hidden],.photo-mode .garden-quick,.controls-open .garden-quick{display:none}
 @media(max-width:600px){.garden-quick{right:10px;top:max(12px,env(safe-area-inset-top));padding:1px 3px}.garden-quick button{padding:0 6px}.garden-quick select{padding-left:6px;width:52px}.garden-quick #quick-season{width:39px}header{top:65px}}
+#chat-toggle{position:fixed;right:151px;bottom:30px;z-index:5;background:none;border:0;color:#f1eaf4;font:13px system-ui;padding:9px 5px;text-shadow:0 1px 5px #080711}
+#chat-panel{position:fixed;right:24px;bottom:82px;width:min(336px,calc(100vw - 32px));height:min(480px,calc(100dvh - 166px));display:flex;flex-direction:column;z-index:8;background:linear-gradient(145deg,#282334f5,#191825f2);color:#eee6f2;border:1px solid #ddcce42b;border-radius:18px 18px 5px 18px;padding:16px;box-shadow:0 10px 34px #0c071f36;font:14px/1.6 system-ui}
+#chat-panel[hidden],.photo-mode #chat-toggle,.photo-mode #chat-panel,.controls-open #chat-panel,.controls-open #chat-toggle,.chat-open .companion-speech{display:none!important}
+.chat-heading,#chat-form{display:flex;align-items:center;gap:12px}
+.chat-heading{padding-bottom:10px;border-bottom:1px solid #ffffff18}
+.chat-heading strong{margin-right:auto;font:18px 'Songti SC',serif;letter-spacing:.15em}
+#chat-panel button{color:#d7c8df;background:none;border:0;padding:6px 2px;font:13px system-ui}
+#chat-log{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:8px 0}
+#chat-log p{margin:9px 0;width:fit-content;max-width:84%;padding:8px 13px;border-radius:15px 15px 15px 3px;background:#40394e;color:#faf6fc;white-space:pre-wrap;overflow-wrap:anywhere}
+#chat-log .outgoing{margin-left:auto;background:#73598d;border-radius:15px 15px 3px 15px}
+#chat-panel small{color:#c6bace;font-size:11px;margin:6px 0 10px}
+#chat-input{min-width:0;flex:1;border:1px solid #d5c7e332;border-radius:18px;padding:8px 12px;font:16px system-ui;background:#151321;color:#f8efff}
+#chat-input::placeholder{color:#b6abc1}
+#chat-panel #chat-send{min-width:40px;color:#ffe0af}
+#chat-status{color:#dfcaa9;font-size:12px}
+#chat-status:not(:empty){padding-top:8px}
+@media(max-width:600px){#chat-toggle{right:132px;bottom:20px}#chat-panel{right:12px;bottom:68px;width:calc(100vw - 24px);height:min(420px,calc(100dvh - 140px))}.chat-open .companion-hud,.chat-open #hud-expand,.chat-open .visit-context{display:none!important}}
+@media(max-height:480px){#chat-panel{top:6px;bottom:6px;height:auto;padding:10px}}

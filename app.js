@@ -1,3 +1,4 @@
+import {mountChat} from './garden-chat.js';
 import {addVioletJewelry} from './violet-jewelry.js';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
@@ -206,6 +207,7 @@ try{const savedWeather=localStorage.getItem('violet-weather');if(weather.setMode
 
 
 // Keep the menu controls as the single source of scene and movement changes.
+const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>keys.clear());
 const quickItems=$('quick-items'),quickFold=$('quick-fold');
 for(const [id,label] of [['season','季节'],['night','时段'],['weather','天气']]){
  const source=$(id),wrap=document.createElement('label'),select=source.cloneNode(true);
@@ -285,7 +287,7 @@ function updateVisit(dt,moving){
  garden.update(t);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';$('goal-start').disabled=!rigReady||selectedModel!=='rigged';
  if(!photoMode&&rigReady&&t>=welcomeAt){welcomeAt=Infinity;const bond=progress.snapshot();showSpeech(bond.bond>=25?'老朋友，你来了。今天也一起走走吧。':bond.bond>=10?'你来了，和我一起走路越来越习惯了吧。':memory.greeting());if(bond.waveUnlocked&&!visit){gesture='Wave';setAction('Wave',true);speechPauseUntil=t+3.4;}}
- void dialogue.tick(dialogueContext(),{visible:!document.hidden&&!photoMode&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
+ void dialogue.tick(dialogueContext(),{visible:!document.hidden&&!photoMode&&!chat.open&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
 }
 
 const photoCapture=createPhotoCapture(renderer.domElement);
