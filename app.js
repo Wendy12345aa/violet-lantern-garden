@@ -1,5 +1,5 @@
 import {mountChat} from './garden-chat.js?rev=chatideas';
-import {addVioletJewelry} from './violet-jewelry.js?rev=expression';
+import {addVioletJewelry} from './violet-jewelry.js?rev=softsmile';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
 import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';

@@ -8,13 +8,13 @@ export function addVioletJewelry(model){
  const index=skin.skeleton.bones.findIndex(b=>/Head$/.test(b.name));
  if(index<0)return;
  // Tint only the light skin texels, before scene lighting and tone mapping.
- const expression={value:new T.Vector3()};
+ const expression={value:new T.Vector4()};
  const mat=skin.material,previous=mat.onBeforeCompile;
  mat.onBeforeCompile=shader=>{
   previous.call(mat,shader);
   shader.vertexShader='varying vec3 vPortrait;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPortrait=position;');
   shader.uniforms.violetExpression=expression;
-  shader.fragmentShader='uniform vec3 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.fragmentShader='uniform vec4 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 face=vec3(abs(vPortrait.x),vPortrait.y,vPortrait.z);
    float skinMask=smoothstep(.075,.14,face.z)*smoothstep(1.345,1.39,face.y)*(1.-smoothstep(1.54,1.62,face.y))*(1.-smoothstep(.135,.19,face.x));
    skinMask*=smoothstep(.16,.48,diffuseColor.r)*smoothstep(-.09,.03,diffuseColor.r-diffuseColor.b);
@@ -35,9 +35,18 @@ export function addVioletJewelry(model){
     vec2 mouth=(face.xy-vec2(0.,1.37))*1000.;
     float mouthWeight=max(smile,violetExpression.z);
     float lipMask=1.-smoothstep(.64,1.,length(mouth/vec2(26.,12.)));
-    float curve=smile*(.018*mouth.x*mouth.x-2.);
-    float lip=length(vec2(mouth.x/(14.+5.*smile),(mouth.y-curve)/(1.6+5.*violetExpression.z)));
-    vec3 tint=mix(skinTone,vec3(.29,.065,.07),1.-smoothstep(.76,1.17,lip));
+    // Keep the painted resting lips. Taper the animated line at both corners.
+    float speaking=violetExpression.w;
+    float u=mouth.x/mix(14.+5.*smile,12.+2.*smile,speaking);
+    float arch=max(0.,1.-u*u);
+    float opening=violetExpression.z*arch;
+    float curve=smile*mix(.018*mouth.x*mouth.x-2.,3.6*u*u-.8,speaking)-opening*.65;
+    float stroke=abs(mouth.y-curve);
+    float lip=(1.-smoothstep(.68,1.08,u))*
+              (1.-smoothstep(.25+opening*1.35,2.25+opening*1.65,stroke));
+    float restingLip=1.-smoothstep(.76,1.17,length(vec2(u,stroke/1.6)));
+    vec3 restingTint=mix(skinTone,vec3(.29,.065,.07),restingLip);
+    vec3 tint=mix(restingTint,mix(skinTone,vec3(.45,.135,.128),lip*.82),speaking);
     diffuseColor.rgb=mix(diffuseColor.rgb,tint,lipMask*smoothstep(.0,.45,mouthWeight));
    }
   `);
@@ -103,7 +112,7 @@ export function addVioletJewelry(model){
    const b=time-nextBlink,a=time-look,v=time-voice;
    const smile=Math.max(ease(a,.48,.95)*(1-ease(a,2.3,3.2)),.64*ease(v,.35,.85)*(1-ease(v,duration,duration+.7)));
    const talk=ease(v,0,.14)*(1-ease(v,duration-.24,duration))*(.48+.32*Math.sin(22*v)+.19*Math.sin(13*v));
-   expression.value.set(ease(b,0,.085)*(1-ease(b,.105,.24)),smile,talk);
+   expression.value.set(ease(b,0,.085)*(1-ease(b,.105,.24)),smile,talk,ease(v,0,.15)*(1-ease(v,duration-.2,duration)));
   }
  };
 }
