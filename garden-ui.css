@@ -87,3 +87,8 @@ body::after{content:"";position:fixed;inset:auto 0 0;height:155px;background:lin
 @media(max-width:640px) and (min-height:481px){#chat-panel{bottom:8px;right:10px;width:calc(100vw - 20px);height:54dvh;padding:12px}#chat-panel small{margin:3px 0}}
 @media(max-height:480px){#chat-panel{top:5px;bottom:5px;right:6px;height:auto;width:48vw;padding:8px}#chat-panel small{margin:2px 0}}
 @media(prefers-reduced-motion:reduce){.chat-light i,#chat-log p{animation:none!important}}
+
+#chat-ideas:not([hidden]){display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:5px 0 9px;flex-shrink:0}
+#chat-panel #chat-ideas button{flex:none;padding:6px 10px;border:1px solid #ebd8ff40;border-radius:15px;background:#241b35bf;color:#f9eafc;font-size:13px;white-space:nowrap;cursor:pointer}
+#chat-panel #chat-ideas button:is(:hover,:focus-visible){background:#553b60;color:#ffebc9;border-color:#e7c99799}
+@media(min-height:680px){#chat-ideas:not([hidden]){flex-wrap:wrap;max-height:74px;overflow-y:auto}}

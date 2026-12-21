@@ -1,4 +1,4 @@
-import {mountChat} from './garden-chat.js?rev=expression';
+import {mountChat} from './garden-chat.js?rev=chatideas';
 import {addVioletJewelry} from './violet-jewelry.js?rev=expression';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
