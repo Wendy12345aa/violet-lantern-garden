@@ -10,7 +10,7 @@ import {createGardenMemory} from './garden-memory.js';
 import {localSceneLines} from './local-dialogue.js';
 import {createGardenWeather} from './garden-weather.js';
 import {createPhotoCapture,photoFilename} from './photo-mode.js';
-import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=whole-head';
+import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=chin';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
 import {createFlowerMeadow} from './flower-meadow.js?rev=softfield';

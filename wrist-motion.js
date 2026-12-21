@@ -45,10 +45,13 @@ export function stabilizeFace(model){
   if(head<0)return;
   for(let i=0;i<p.count;i++){
    const y=p.getY(i),z=p.getZ(i);
+   // The chin apex sits below the head blend. Move matching seam copies together.
+   const chin=Math.max(0,1-(p.getX(i)/.086)**2-((y-1.338)/.057)**2-((z-.148)/.043)**2);
+   if(chin>0&&!mesh.geometry.userData.chinAdjusted)p.setZ(i,z+.022*chin);
    // Keep the entire head silhouette together, including fringe and ornaments.
    // Blend down the back locks over a longer distance than the chin.
    const front=Math.max(0,Math.min(1,(z+.12)/.22));
-   const edge=Math.min(1,(y-(1.305+.03*front))/(.075-.04*front));
+   const edge=Math.max(Math.min(1,chin*1.1),Math.min(1,(y-(1.305+.03*front))/(.075-.04*front)));
    if(edge<=0)continue;
    const blend=edge*edge*(3-2*edge);
    let slot=4*i;
@@ -59,6 +62,7 @@ export function stabilizeFace(model){
    for(let k=4*i;k<4*i+4;k++)w.array[k]*=1-blend;
    j.array[slot]=head;w.array[slot]+=blend;
   }
-  j.needsUpdate=w.needsUpdate=true;
+  mesh.geometry.userData.chinAdjusted=true;
+  p.needsUpdate=j.needsUpdate=w.needsUpdate=true;
  });
 }

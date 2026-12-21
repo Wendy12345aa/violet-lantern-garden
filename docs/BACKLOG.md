@@ -124,3 +124,6 @@ wrist-motion.js 的 stabilizeFace 在角色加载时将脸部核心绑定到头�
 
 ## 嘴型 softsmile
 保留静止贴图及原微笑，仅说话时减小开合并淡化唇色。已检查着色器注入，未实测近景画面。
+
+## 下巴轮廓 chin
+stabilizeFace 在加载时轻微前移下巴尖并固定到头骨，保留原 GLB。未实测转头近景。
