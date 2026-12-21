@@ -13,7 +13,7 @@ import {createPhotoCapture,photoFilename} from './photo-mode.js';
 import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=whole-head';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
-import {createFlowerMeadow} from './flower-meadow.js?rev=dreamsky';
+import {createFlowerMeadow} from './flower-meadow.js?rev=softfield';
 import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=branch-hooks';
 import {createRestPose} from './rest-pose.js?rev=seat-dialogue-v1';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js';

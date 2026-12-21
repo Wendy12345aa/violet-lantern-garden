@@ -7,15 +7,37 @@ function flowerGeometry(){
   const positions=[],colors=[],petals=[];
   const green=new T.Color('#496a47'),leaf=new T.Color('#70864c'),white=new T.Color('#fff8ff'),gold=new T.Color('#d9ad53');
   function tri(a,b,c,color,petal=0){for(const p of [a,b,c]){positions.push(...p);colors.push(color.r,color.g,color.b);petals.push(petal);}}
-  for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3,p=[Math.cos(a)*.008,0,Math.sin(a)*.008],q=[Math.cos(b)*.008,0,Math.sin(b)*.008],r=[Math.cos(a)*.005,.5,Math.sin(a)*.005],s=[Math.cos(b)*.005,.5,Math.sin(b)*.005];tri(p,q,r,green);tri(r,q,s,green);}
+  for(let i=0;i<3;i++){const a=i*Math.PI*2/3,b=(i+1)*Math.PI*2/3,p=[Math.cos(a)*.008,0,Math.sin(a)*.008],q=[Math.cos(b)*.008,0,Math.sin(b)*.008],r=[Math.cos(a)*.005,.5,Math.sin(a)*.005],s=[Math.cos(b)*.005,.5,Math.sin(b)*.005];tri(p,q,r,green);tri(r,q,s,green);}
   for(const [y,sign] of [[.16,1],[.29,-1]]){const a=[0,y,0],b=[sign*.09,y+.035,.028],c=[sign*.15,y+.11,0],d=[sign*.07,y+.07,-.028];tri(a,b,c,leaf);tri(a,c,d,leaf);}
+  // Tapered grass fans share the flower instance and wind animation.
+  for(let i=0;i<8;i++){
+    const a=i*2.4,x=Math.cos(a),z=Math.sin(a),r=.06+.042*(i%4);
+    const base=[x*r,-.018,z*r],mid=[x*(r+.039),.078+.018*(i%3),z*(r+.039)];
+    const left=[mid[0]+z*.022,mid[1],mid[2]-x*.022],right=[mid[0]-z*.022,mid[1],mid[2]+x*.022];
+    const tip=[x*(r+.105),.14+.028*(i%4),z*(r+.105)];
+    tri(base,left,right,green);tri(right,left,tip,leaf);
+  }
   for(let i=0;i<7;i++){
     const angle=i*Math.PI*2/7,shape=[[.025,-.018],[.075,-.047],[.135,-.039],[.16,0],[.135,.039],[.075,.047],[.025,.018]],center=[Math.cos(angle)*.083,.517,Math.sin(angle)*.083];
-    const ring=shape.map(([r,w])=>[Math.cos(angle)*r-Math.sin(angle)*w,.50+.025*(r/.16)**2+Math.abs(w)*.08,Math.sin(angle)*r+Math.cos(angle)*w]);
+    const ring=shape.map(([r,w])=>[Math.cos(angle)*r-Math.sin(angle)*w,.50+(.044+.012*Math.sin(angle*3.))*(r/.16)**2+Math.abs(w)*.21,Math.sin(angle)*r+Math.cos(angle)*w]);
     for(let k=0;k<ring.length;k++)tri(center,ring[k],ring[(k+1)%ring.length],white,1);
   }
   for(let i=0;i<10;i++){const a=i*Math.PI/5,b=(i+1)*Math.PI/5;tri([0,.543,0],[Math.cos(a)*.027,.514,Math.sin(a)*.027],[Math.cos(b)*.027,.514,Math.sin(b)*.027],gold);}
-  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('aPetal',new T.Float32BufferAttribute(petals,1));geometry.computeVertexNormals();return geometry;
+  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('aPetal',new T.Float32BufferAttribute(petals,1));geometry.computeVertexNormals();
+  // Warm petal throats, pearl edges and soft shading around each root.
+  const {position,color,normal}=geometry.attributes;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
+    if(petals[i]){
+      const r=Math.hypot(x,z)/.16;
+      color.setXYZ(i,.78+.32*r,.42+.62*r,.48+.59*r);
+      normal.setXYZ(i,x*2.4,-1,z*2.4);
+    }else if(y<.45){
+      const light=.42+Math.min(1,y*5)*.75;
+      color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light);
+    }
+  }
+  geometry.normalizeNormals();return geometry;
 }
 
 export function createFlowerMeadow(scene,{mobile=false}={}){
@@ -53,10 +75,11 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   function assign(tile,x,z){
     tile.key=x+','+z;tile.mesh.name='flower-tile:'+tile.key;tile.mesh.position.set(x*TILE_SIZE,0,z*TILE_SIZE);
     for(let i=0;i<count;i++){
-      const ix=x*columns+i%columns,iz=z*columns+Math.floor(i/columns),r=fieldHash(ix,iz,7),s=.85+fieldHash(ix,iz,13)*.85;
+      const ix=x*columns+i%columns,iz=z*columns+Math.floor(i/columns),r=fieldHash(ix,iz,7),wave=Math.sin(ix*.47+Math.cos(iz*.35)*2)+Math.sin(iz*.68+ix*.24),
+        s=.89+fieldHash(ix,iz,13)*.65+.21*wave;
       dummy.position.set(((i%columns)+.10+fieldHash(ix,iz,29)*.8)/columns*TILE_SIZE,-.012,((Math.floor(i/columns))+.10+fieldHash(ix,iz,47)*.8)/columns*TILE_SIZE);
-      dummy.rotation.set((r-.5)*.14,fieldHash(ix,iz,53)*Math.PI*2,(fieldHash(ix,iz,67)-.5)*.14);dummy.scale.setScalar(s);dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
-      const color=palette[Math.floor(fieldHash(Math.floor(ix/3),Math.floor(iz/3),97)*palette.length)];tile.bloom.setXYZ(i,color.r,color.g,color.b);
+      dummy.rotation.set((r-.5)*.14,fieldHash(ix,iz,53)*Math.PI*2,(fieldHash(ix,iz,67)-.5)*.14);dummy.scale.set(.58+.62*s,s,.58+.62*s);dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
+      const color=palette[Math.floor(fieldHash(Math.floor((ix+wave+r*2)/4),Math.floor((iz+wave+r*2)/4),97)*palette.length)];tile.bloom.setXYZ(i,color.r,color.g,color.b);
     }
     tile.mesh.instanceMatrix.needsUpdate=true;tile.bloom.needsUpdate=true;generation++;
   }
@@ -66,13 +89,22 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMeadowPosition;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvMeadowPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec3 vMeadowPosition;uniform vec3 uFarA;uniform vec3 uFarB;
-      float meadowHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}`)
+      float meadowHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float turf(vec2 p){
+        vec2 b=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(meadowHash(b),meadowHash(b+vec2(1.,0.)),f.x),
+                   mix(meadowHash(b+vec2(0.,1.)),meadowHash(b+1.),f.x),f.y);
+      }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
       vec2 field=vMeadowPosition.xz*2.4,cell=floor(field),point=fract(field)-vec2(.15+.7*meadowHash(cell),.15+.7*meadowHash(cell+17.));
       float d=length(point),aa=max(fwidth(d),.002),bloom=1.-smoothstep(.17-aa,.17+aa,d);
       float distant=smoothstep(19.,34.,distance(cameraPosition.xz,vMeadowPosition.xz));
       vec3 petal=mix(uFarA,uFarB,meadowHash(cell+4.));
-      diffuseColor.rgb*=.87+.14*sin(vMeadowPosition.x*.18)*sin(vMeadowPosition.z*.21);
+      vec2 lawn=vMeadowPosition.xz;
+      float sunfleck=turf(lawn*.31)+.38*turf(lawn*1.55);
+      float grain=(turf(lawn*8.)-.5)*(1.-distant);
+      diffuseColor.rgb*=mix(vec3(.49,.66,.76),vec3(1.29,1.12,.89),smoothstep(.22,1.16,sunfleck))+.14*grain;
+      bloom=mix(bloom,.09,smoothstep(.12,.55,fwidth(field.x)+fwidth(field.y)));
       diffuseColor.rgb=mix(diffuseColor.rgb,petal,bloom*distant*.9);`);
   };
   const ground=new T.Mesh(new T.PlaneGeometry(320,320),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
@@ -147,6 +179,10 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       vec3 mountain=mix(rock,ice,snow)*(.69+.36*slope+.09*crag);
       float farMask=1.-smoothstep(ridge-.0015,ridge+.0015,d.y);
       gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uHorizonOutput,mountain,.76),farMask*smoothstep(.005,.085,d.y));
+      float foothill=.034+.045*puff(bearing*8.+5.)+.008*puff(bearing*51.);
+      float haze=(1.-smoothstep(foothill-.003,foothill+.003,d.y))*smoothstep(.003,.05,d.y);
+      vec3 slopeTint=mix(vec3(.34,.47,.51),vec3(.09,.12,.23),uNight);
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(uHorizonOutput,slopeTint,.48),haze);
       float hill=.014+.046*puff(bearing*6.+17.)+.009*puff(bearing*32.);
       float treeX=skyUV.x*870.+.32*sin(skyUV.x*6.2831853*157.);
       float treeH=.003+.012*skyHash(vec2(floor(treeX),3.));
