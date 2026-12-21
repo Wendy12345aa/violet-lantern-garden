@@ -136,3 +136,15 @@ body:has(#companion-speech:not([hidden])) header,.chat-open header{visibility:hi
 @media(max-width:480px){#journal{padding:0 16px 16px}#journal li{gap:10px}}
 
 #meadow-controls .home-places:before{content:"花间小院";grid-column:1/-1;font:600 14px system-ui;color:var(--mulberry)}
+
+/* Keep recent activities in a short, scrollable section above the album. */
+#journal #life-diary{margin:12px 0;padding:12px 14px;border:1px solid #e3d0da;background:#fffbf4;border-radius:18px}
+#life-now{display:block;margin:4px 0 0 16px;color:#476853;font:500 12px/1.5 system-ui}
+#journal #life-log{margin:7px 0 3px;max-height:min(23dvh,175px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;list-style:none;padding:0}
+#journal #life-log li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:8px 4px 8px 14px;position:relative;font-size:13px}
+#journal #life-log li:before{content:"";position:absolute;top:16px;left:0;width:6px;height:6px;background:#bc95bc;border-radius:50%}
+#journal #life-log li:first-child:before{background:#69ab92}
+#journal #life-log span{grid-column:1/-1;grid-row:1;font-weight:600}
+#journal #life-log time,#journal #life-log small{margin:0;font-size:11px}
+#journal #life-empty{color:var(--mulberry);font-size:12px}
+#journal #life-diary>small{font-size:11px}
