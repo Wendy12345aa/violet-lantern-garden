@@ -169,6 +169,23 @@ function selectModel(){
 }
 $('model').onchange=selectModel;selectModel();
 $('bones').onclick=()=>{const on=$('bones').getAttribute('aria-pressed')!=='true';$('bones').setAttribute('aria-pressed',String(on));if(skeletonHelper)skeletonHelper.visible=on&&selectedModel==='rigged';};
+const arrival=$('arrival'),arrivalBar=$('arrival-progress'),arrivalText=$('arrival-note');
+function modelProgress(event){
+ if(!event.total)return;
+ const percent=Math.min(100,Math.floor(event.loaded/event.total*100));
+ arrivalBar.value=percent;
+ arrivalText.textContent=percent===100?'紫灯正在整理裙摆…':'正在迎接紫灯 · '+percent+'%';
+}
+function finishArrival(){
+ clearTimeout(arrivalTimeout);
+ arrivalBar.value=100;
+ arrivalText.textContent=rigFailed?'暂时由小紫灯陪你游园':'花开了，欢迎回来';
+ if(rigFailed){$('model').value='prototype';selectModel();}
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  arrival.classList.add('depart');
+  setTimeout(()=>arrival.remove(),650);
+ }));
+}
 new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   const model=gltf.scene;model.traverse(o=>{if(o.isMesh){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){material.color.set('#ffffff');}o.castShadow=true;o.receiveShadow=false;}});
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),scale=2.3/size.y;
@@ -176,7 +193,8 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);for(const clip of stabilizeWristClips(gltf.animations)){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
   skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
-},undefined,error=>{console.error('Rigged GLB load failed',error);rigFailed=true;selectModel();});
+ finishArrival();
+},modelProgress,error=>{console.error('Rigged GLB load failed',error);rigFailed=true;finishArrival();});
 new GLTFLoader().load('./violet-blossom.glb',gltf=>{
   const model=gltf.scene;
   model.traverse(o=>{if(o.isMesh){if(!o.geometry.attributes.normal)o.geometry.computeVertexNormals();o.material=new T.MeshStandardMaterial({color:'#b9b1bf',roughness:.82,metalness:0});o.castShadow=true;o.receiveShadow=false;}});
