@@ -99,3 +99,37 @@ body:has(#companion-speech:not([hidden])) header,.chat-open header{visibility:hi
 #meadow-controls button[aria-pressed=true]:after{content:none}
 #meadow-controls #reset{grid-column:1/-1}
 #chat-panel .chat-heading strong{text-shadow:0 1px 4px #fffbec}
+
+/* The journal uses the same paper and ink as the invitations. */
+#journal{
+ box-sizing:border-box;width:min(92vw,526px);max-height:84dvh;
+ background:linear-gradient(145deg,#fffbef,#f9eadd);color:var(--plum);
+ border:3px solid #fffaf3;border-radius:30px 30px 30px 12px;
+ box-shadow:0 5px #ab899e,0 18px 66px #29163d55;
+ padding:0 24px 20px;scrollbar-color:#c7a9be transparent;line-height:1.65
+}
+#journal::backdrop{background:#271c424f;backdrop-filter:blur(4px)}
+#journal .journal-head{position:sticky;top:0;z-index:1;background:#fff9ed;padding:16px 0 12px;border-bottom:1px dashed var(--lilac-line)}
+#journal h2{font:700 21px system-ui;letter-spacing:.06em}
+#journal h2:before{content:"✿";color:#b36c8c;margin-right:9px}
+#journal h3{font:600 15px system-ui;margin:18px 0 12px}
+#journal #memory-count,#journal #bond-stage{background:#d7efdd;color:#335f54;border-radius:16px;font:600 12px system-ui;padding:4px 10px}
+#journal button{border:2px solid #fff6da!important;background:var(--honey)!important;box-shadow:0 2px #c38e77;border-radius:19px;font:600 13px system-ui;color:#613b48!important;padding:7px 15px}
+#journal #quiet-mode{background:var(--mint)!important;border-color:#e9fff1!important;color:#2b594e!important;box-shadow:0 2px #7bb5a0}
+#journal #memory-list{margin:0}
+#journal li{display:flex;align-items:center;gap:14px;padding:13px 0;border:0;border-bottom:1px dashed #dac2cb}
+#journal li:last-child{border:0}
+#journal li img{flex:none;width:30%;height:auto;aspect-ratio:1.34;object-fit:cover;border:4px solid #fffdf9;border-bottom-width:10px;border-radius:7px;box-shadow:0 2px 5px #502c4930;transform:rotate(-2deg)}
+#journal li:not(:has(img)):before{content:"✦";font-size:18px;color:#ab6985;background:#f4dfde;flex:none;border-radius:50%;width:36px;line-height:36px;text-align:center}
+#journal li strong{font:600 14px system-ui;color:var(--plum)}
+#journal li p,#journal #memory-empty,#journal #memory-notice,#journal small,#journal time{font-size:12px;color:var(--mulberry);margin:4px 0}
+#journal #memory-empty{padding:16px;background:#fffdf5ad;border-radius:16px}
+#journal .relationship-details{margin:16px 0;padding:13px 16px;background:#fffbf4;border:1px solid #e8cfda;border-radius:19px;box-shadow:0 2px #e6cdda}
+#journal summary{font:600 14px/1.6 system-ui;color:var(--plum)}
+#journal summary::marker{color:#986f9e}
+#journal details details{padding-top:10px;border-top:1px dashed var(--lilac-line)}
+#journal progress{height:10px;border:0;border-radius:10px;overflow:hidden;accent-color:#ab77ad}
+#journal progress::-webkit-progress-bar{background:#eee1e8}
+#journal progress::-webkit-progress-value{background:linear-gradient(90deg,#9881c5,#d58aa9);border-radius:10px}
+#journal #letter-text{background:#f9ece1;border-radius:12px;padding:13px;line-height:2}
+@media(max-width:480px){#journal{padding:0 16px 16px}#journal li{gap:10px}}

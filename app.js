@@ -60,8 +60,28 @@ let dialogueStorage;try{dialogueStorage=localStorage;}catch{}
 const memory=createGardenMemory(dialogueStorage);
 let lastPlayerChoice='none',currentActivity='idle';
 let previousInvitation=null,acceptedInvitation=null;
-let currentGoal=null,rewardHideTimer,pendingRewardNotice=null;
-function showRewardNotice(notice){if(photoMode||$('journal').open){pendingRewardNotice=notice;return;}$('reward-title').textContent=notice.title.startsWith('回忆达成 · ')?'记下了这次同行 · '+notice.title.slice(7):notice.title==='同行成长'?'又多了一点默契':notice.title;$('reward-detail').textContent='留在手记里，随时可以翻看。';$('reward-toast').hidden=false;clearTimeout(rewardHideTimer);rewardHideTimer=setTimeout(()=>$('reward-toast').hidden=true,5000);}
+let currentGoal=null;
+const rewardQueue=[];
+function showRewardNotice(notice){
+ rewardQueue.push({...notice,remaining:5});
+}
+// Count only visible seconds. Speech can interrupt a reward in either order.
+function updateRewardNotice(dt){
+ const toast=$('reward-toast');
+ if(!rewardQueue.length)return;
+ if(document.hidden||photoMode||$('journal').open||!$('companion-speech').hidden||!$('chat-panel').hidden||!$('meadow-controls').hidden){
+  toast.hidden=true;
+  return;
+ }
+ const notice=rewardQueue[0];
+ if(toast.hidden){
+  $('reward-title').textContent=notice.title.startsWith('回忆达成 · ')?'记下了这次同行 · '+notice.title.slice(7):notice.title==='同行成长'?'又多了一点默契':notice.title;
+  $('reward-detail').textContent=notice.detail||'留在手记里，随时可以翻看。';
+  toast.hidden=false;
+ }
+ notice.remaining-=dt;
+ if(notice.remaining<=0){toast.hidden=true;rewardQueue.shift();}
+}
 const feedback=createRewardFeedback({onShow:showRewardNotice});
 let welcomeAt=Infinity,memoryListKey='',nextProgressRefresh=0;
 const progress=createCompanionProgress(dialogueStorage,{onReward:event=>feedback.reward(event),onUnlock:stage=>feedback.unlock(stage),onMemory:entry=>{feedback.memory(entry);$('journal-open').textContent='同行手记 · 新回忆';$('memory-notice').textContent='新回忆：'+entry.title;}});
@@ -93,7 +113,7 @@ $('invitation-later').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').f
 $('hud-expand').onclick=()=>{setCompanionCollapsed(false);$('hud-collapse').focus();};
 try{setCompanionCollapsed(localStorage.getItem('violet-hud-collapsed')==='true',{persist:false});}catch{}
 $('journal-quick').onclick=()=>$('journal-open').onclick();
-$('journal').addEventListener('close',()=>{if(pendingRewardNotice){const notice=pendingRewardNotice;pendingRewardNotice=null;showRewardNotice(notice);}});
+
 function renderJourneyHUD(state){
  $('hud-stage').textContent=state.stage;$('hud-bond').textContent='亲密 '+state.bond+' / '+(state.next?.at||100);$('hud-bond').title=state.next?'当前亲密度 '+state.bond+'，达到 '+state.next.at+' 解锁「'+state.next.name+'」':'当前亲密度 '+state.bond+'，已达最高关系阶段';$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
  currentGoal=currentJourneyGoal(state,sceneContext());if(previousInvitation!==currentGoal.id){previousInvitation=currentGoal.id;acceptedInvitation=null;$('invitation-detail').hidden=true;$('goal-title').setAttribute('aria-expanded','false');}$('goal-title').textContent=invitationText(currentGoal);$('goal-detail').textContent=currentGoal.detail;$('goal-detail').hidden=acceptedInvitation!==currentGoal.id;$('goal-reward').textContent=currentGoal.reward;$('goal-start').textContent=currentGoal.action==='journal'?'翻翻手记':currentGoal.action==='photo'?'好，拍一张':currentGoal.action==='quiet'?'好，陪你一会儿':'好，一起去';
@@ -129,7 +149,7 @@ function positionSpeech(){
 }
 function showSpeech(line,{offerReplies=true,pause=true}={}){
  if(document.hidden||photoMode||selectedModel!=='rigged')return;
- const bubble=$('companion-speech');$('speech-text').textContent=line;bubble.hidden=false;
+ const bubble=$('companion-speech');$('speech-text').textContent=line;bubble.hidden=false;$('reward-toast').hidden=true;
  const replies=$('speech-replies');replies.replaceChildren();
  if(offerReplies)for(const choice of replyChoices(sceneContext().place).map((choice,i)=>i===0&&progress.snapshot().quietUnlocked&&companionState.moodName==='安静'?{id:'quiet',label:'安静待会儿',line:'好，我们安静待一会儿。'}:choice)){
   const button=document.createElement('button');button.type='button';button.textContent=choice.label;button.dataset.reply=choice.id;button.onclick=()=>respondToSpeech(choice);replies.append(button);
@@ -329,7 +349,7 @@ function updateVisit(dt,moving){
 }
 
 const photoCapture=createPhotoCapture(renderer.domElement);
-function setPhotoMode(on){photoMode=on;document.body.classList.toggle('photo-mode',on);$('photo-tools').hidden=!on;keys.clear();if(on){showControls(false);$('companion-speech').hidden=true;$('photo-zoom').value=distance;$('photo-exit').focus();}else{$('photo-open').focus();if(pendingRewardNotice){const notice=pendingRewardNotice;pendingRewardNotice=null;showRewardNotice(notice);}}}
+function setPhotoMode(on){photoMode=on;document.body.classList.toggle('photo-mode',on);$('photo-tools').hidden=!on;keys.clear();if(on){showControls(false);$('companion-speech').hidden=true;$('photo-zoom').value=distance;$('photo-exit').focus();}else{$('photo-open').focus();}}
 $('photo-open').onclick=()=>setPhotoMode(true);$('photo-exit').onclick=()=>setPhotoMode(false);
 $('photo-zoom').oninput=()=>distance=Number($('photo-zoom').value);
 $('photo-save').onclick=async()=>{
@@ -384,6 +404,6 @@ if(t>=nextProgressRefresh){companionState=progress.snapshot();nextProgressRefres
 for(const button of motionButtons)button.setAttribute('aria-pressed',String(selectedModel==='rigged'&&rigReady&&!moving&&(gesture===button.dataset.motion||!gesture&&button.dataset.motion==='IdleBreathing')));
 const waiting=selectedModel==='rigged'?!rigReady:selectedModel==='meshy'?!modelReady:false;const failed=selectedModel==='rigged'?rigFailed:modelFailed;
 $('status').textContent=waiting?(failed?'加载失败':'模型加载中'):gesture&&selectedModel==='rigged'?motionNames[gesture]:jumping?'跳跃中':moving?(selectedModel==='meshy'?'正在移动':isRunning?'正在跑步':'正在散步'):portrait?'近距离查看':t<quietUntil?'安静陪伴':naturalPause?({flowers:'停下看花',view:'望望远方',sleeve:'整理衣袖'}[naturalPause.kind]):roam?'看看花海的风景':selectedModel==='rigged'?'待机呼吸':'庭院休息中';
-const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);camera.updateMatrixWorld();positionSpeech();weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
+const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();
