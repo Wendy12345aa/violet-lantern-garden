@@ -71,11 +71,12 @@ export async function handleRequest(request,env,{fetcher=fetch,cache=globalThis.
  }catch(error){return reply({error:error?.name==='TimeoutError'?'Generation timed out':'Generation unavailable'},502);}
 }
 export default {fetch:handleRequest};
+const MAX_DAILY_CALLS=60;
 export class DialogueBudget{
  constructor(state,env){this.state=state;this.env=env;}
  async fetch(request){return this.state.storage.transaction(async storage=>{
   const day=new Date().toISOString().slice(0,10),previous=await storage.get('budget'),b=previous?.day===day?previous:{day,count:0,last:0};
-  const configured=Number(this.env.DAILY_LIMIT??20),limit=Number.isFinite(configured)?Math.max(0,Math.min(20,configured)):20;
+  const configured=Number(this.env.DAILY_LIMIT??MAX_DAILY_CALLS),limit=Number.isFinite(configured)?Math.max(0,Math.min(MAX_DAILY_CALLS,configured)):MAX_DAILY_CALLS;
   if(b.count>=limit)return Response.json({error:limit===0?'disabled':'daily_limit'},{status:429});
   const interval=request?.url==='https://budget/chat'?8000:60000;
   if(Date.now()-b.last<interval)return Response.json({error:'cooldown',retryAfter:Math.ceil((interval-(Date.now()-b.last))/1000)},{status:429});
