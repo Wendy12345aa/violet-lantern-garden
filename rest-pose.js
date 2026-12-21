@@ -33,14 +33,19 @@ export function createRestPose(model,{seatOrigin}={}){
  function aim(b,child,dir,a){const current=wp(child).sub(wp(b)).normalize(),delta=new T.Quaternion().setFromUnitVectors(current,dir.normalize());worldQ(b,delta.multiply(wq(b)),a);}
  let saved=null;
  function reset(){if(!saved)return;for(let i=0;i<bones.length;i++){bones[i].position.copy(saved[i].p);bones[i].quaternion.copy(saved[i].q);}saved=null;model.updateWorldMatrix(true,true);}
- const apply=amount=>{reset();setClothWeights(amount>=.001);contact.amount.value=T.MathUtils.smoothstep(amount,.5,.98);if(amount<.001)return;saved=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}));const hips=map.get('Hips');hips.position.y-=.40*amount;model.updateWorldMatrix(true,true);const origin=model.parent?.getWorldPosition(new T.Vector3())||new T.Vector3();if(seatOrigin)contact.seat.value.copy(seatOrigin);else contact.seat.value.set(origin.x-.01,origin.y+.64,origin.z);contact.inverse.value.copy(mesh.matrixWorld).invert();const orient=model.getWorldQuaternion(new T.Quaternion());
+ const apply=(amount,teaPose=null)=>{reset();setClothWeights(amount>=.001);contact.amount.value=T.MathUtils.smoothstep(amount,.5,.98);if(amount<.001)return;saved=bones.map(b=>({p:b.position.clone(),q:b.quaternion.clone()}));const hips=map.get('Hips');hips.position.y-=.40*amount;model.updateWorldMatrix(true,true);const origin=model.parent?.getWorldPosition(new T.Vector3())||new T.Vector3();if(seatOrigin)contact.seat.value.copy(seatOrigin);else contact.seat.value.set(origin.x-.01,origin.y+.64,origin.z);contact.inverse.value.copy(mesh.matrixWorld).invert();const orient=model.getWorldQuaternion(new T.Quaternion());
   const forward=new T.Vector3(0,0,1).applyQuaternion(orient),floorY=model.parent?.getWorldPosition(new T.Vector3()).y||0;
   for(const side of ['Left','Right']){const thigh=map.get(side+'UpLeg'),shin=map.get(side+'Leg'),foot=map.get(side+'Foot');if(thigh&&shin&&foot){
    const flatFoot=wq(foot),H=wp(thigh),K0=wp(shin),F0=wp(foot),a=H.distanceTo(K0),b=K0.distanceTo(F0),target=H.clone().addScaledVector(forward,.49);target.y=floorY+.158;
    const delta=target.clone().sub(H),d=T.MathUtils.clamp(delta.length(),Math.abs(a-b)+1e-5,a+b-1e-5),dir=delta.normalize(),along=(a*a-b*b+d*d)/(2*d),height=Math.sqrt(Math.max(0,a*a-along*along)),bend=forward.clone().addScaledVector(dir,-forward.dot(dir)).normalize(),K=H.clone().addScaledVector(dir,along).addScaledVector(bend,height);
    aim(thigh,shin,K.clone().sub(H),amount);aim(shin,foot,target.clone().sub(wp(shin)),amount);worldQ(foot,flatFoot,amount);
   }}
-  for(const [side,sign] of [['Left',1],['Right',-1]]){const arm=map.get(side+'Arm'),fore=map.get(side+'ForeArm'),hand=map.get(side+'Hand');if(arm&&fore&&hand){aim(arm,fore,new T.Vector3(sign*.35,-.65,.65).applyQuaternion(orient),amount);aim(fore,hand,new T.Vector3(-sign*.55,-.25,.75).applyQuaternion(orient),amount);}}
+  for(const [side,sign] of [['Left',1],['Right',-1]]){const arm=map.get(side+'Arm'),fore=map.get(side+'ForeArm'),hand=map.get(side+'Hand');if(arm&&fore&&hand){aim(arm,fore,new T.Vector3(sign*.35,-.65,.65).applyQuaternion(orient),amount);aim(fore,hand,new T.Vector3(-sign*.55,-.25+(teaPose?.lift||0)*1.05,.75-(teaPose?.lift||0)*.38).applyQuaternion(orient),amount);}}
+  if(teaPose?.cup.visible&&map.has('LeftHand')&&map.has('RightHand')){
+   const grip=wp(map.get('LeftHand')).lerp(wp(map.get('RightHand')),.5);
+   grip.add(new T.Vector3(0,.042,.09).applyQuaternion(orient));
+   teaPose.cup.position.copy(teaPose.cup.parent.worldToLocal(grip));
+  }
   // Lift the long hem forward rather than letting it descend through the floor.
   for(const [name,b] of map)if(name.startsWith('Skirt')){const root=name.endsWith('Root'),mid=name.endsWith('Mid'),front=name.includes('Front'),back=name.includes('Back'),left=name.includes('Left');let stage=front?(root?-70:mid?70:0):back?(root?12:mid?-12:0):(root?(left?25:-25):mid?(left?-25:25):0);const axis=new T.Vector3(front||back?1:0,0,front||back?0:1).applyQuaternion(orient),q=new T.Quaternion().setFromAxisAngle(axis,stage*Math.PI/180).multiply(wq(b));worldQ(b,q,amount);}
  };apply.reset=reset;return apply;

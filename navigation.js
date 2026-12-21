@@ -1,4 +1,6 @@
-import {banks} from './garden-plan.js';
+import {banks} from './garden-plan.js?rev=home';
+import {homeBounds} from './home-plan.js';
+const barriers=[...banks,...homeBounds];
 // Walkable shoreline includes a small character clearance beyond the stones.
 export const LAKE_OBSTACLE={x:9,z:-7,radius:4.88};
 export const BENCH_OBSTACLE={x:-8,z:-7.85,radius:1.2};
@@ -22,6 +24,7 @@ function plan(start,end,obstacles,shores=[]){
  const count=48,nodes=[a,b];for(const c of obstacles){const r=c.radius/Math.cos(Math.PI/count)+.025;for(let i=0;i<count;i++){const angle=i*Math.PI*2/count;nodes.push({x:c.x+Math.cos(angle)*r,y:0,z:c.z+Math.sin(angle)*r});}}
  for(const r of shores){
   for(const x of [r.left-.11,r.right+.11])for(const z of [r.back-.11,r.front+.11])nodes.push({x,y:0,z});
+  if(!banks.includes(r))continue;
   // Extra waypoints where the creek meets the lake's circular shore.
   for(const z of [r.back-.11,r.front+.11]){
    const x=LAKE_OBSTACLE.x-Math.sqrt(LAKE_OBSTACLE.radius**2-(z-LAKE_OBSTACLE.z)**2)-.12;
@@ -38,7 +41,7 @@ export const lakeSegmentClear=(a,b)=>clear(a,b);
 export const planLakeRoute=(a,b)=>plan(a,b,[LAKE_OBSTACLE]);
 export function keepOutsideGarden(p,f){
  outside(p,f);outside(p,f,BENCH_OBSTACLE);
- for(const r of banks){
+ for(const r of barriers){
   if(p.x<r.left||p.x>r.right||p.z<r.back||p.z>r.front)continue;
   const choices=[{x:r.left-.01,z:p.z},{x:r.right+.01,z:p.z},{x:p.x,z:r.back-.01},{x:p.x,z:r.front+.01}];
   const edge=choices.filter(v=>clear(v,v)).sort((a,b)=>distance(a,p)-distance(b,p))[0];
@@ -46,5 +49,5 @@ export function keepOutsideGarden(p,f){
  }
  return p;
 }
-export const gardenSegmentClear=(a,b)=>[LAKE_OBSTACLE,BENCH_OBSTACLE].every(c=>clear(a,b,c))&&banks.every(r=>missesBank(a,b,r));
-export const planGardenRoute=(a,b)=>plan(a,b,[LAKE_OBSTACLE,BENCH_OBSTACLE],banks);
+export const gardenSegmentClear=(a,b)=>[LAKE_OBSTACLE,BENCH_OBSTACLE].every(c=>clear(a,b,c))&&barriers.every(r=>missesBank(a,b,r));
+export const planGardenRoute=(a,b)=>plan(a,b,[LAKE_OBSTACLE,BENCH_OBSTACLE],barriers);

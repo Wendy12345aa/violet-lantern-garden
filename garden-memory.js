@@ -1,5 +1,5 @@
-const KEY='violet-garden-memory-v1',SEASONS=['spring','summer','autumn','winter'],PLACES=['pavilion','lake','lantern'];
-const seasonNames={spring:'春天',summer:'夏天',autumn:'秋天',winter:'冬天'},placeNames={pavilion:'紫藤亭',lake:'月光湖',lantern:'灯笼树'};
+const KEY='violet-garden-memory-v1',SEASONS=['spring','summer','autumn','winter'],PLACES=['pavilion','lake','lantern','cottage','courtyard','swing','tea'];
+const seasonNames={spring:'春天',summer:'夏天',autumn:'秋天',winter:'冬天'},placeNames={pavilion:'紫藤亭',lake:'月光湖',lantern:'灯笼树',cottage:'听风居',courtyard:'小庭院',swing:'花枝秋千',tea:'花间茶席'};
 export function createGardenMemory(storage,{now=Date.now}={}){
  const empty=()=>({visits:0,lastVisit:0,seasons:{},places:{}});let data=empty();
  try{const old=JSON.parse(storage?.getItem(KEY));if(old&&typeof old==='object'){

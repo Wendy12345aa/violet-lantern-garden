@@ -1,4 +1,4 @@
-import {meadowScale} from './garden-plan.js';
+import {meadowScale} from './garden-plan.js?rev=home';
 import * as T from './three.module.js';
 
 export const TILE_SIZE=12;

@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {stream} from './garden-plan.js';
+import {stream} from './garden-plan.js?rev=home';
 
 const {sin,cos,PI}=Math;
 const smooth=T.MathUtils.smoothstep;

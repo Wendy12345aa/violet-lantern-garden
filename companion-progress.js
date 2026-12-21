@@ -1,3 +1,5 @@
+const rewardPlaces=['pavilion','lake','lantern','cottage','courtyard','swing','tea'];
+const storedRewards=new Set(['reply','walk',...rewardPlaces.map(id=>'place:'+id)]);
 const KEY='violet-companion-progress-v1',CAP=12;
 export const BOND_STAGES=[{at:0,name:'初识'},{at:10,name:'熟悉'},{at:25,name:'亲近'},{at:50,name:'知己'},{at:80,name:'相伴'}];
 export const MEMORY_DEFINITIONS={
@@ -10,7 +12,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),number=(v,def=0)=>Number.isFinite
 function dayOf(time){const d=new Date(time);return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`;}
 export function createCompanionProgress(storage,{now=Date.now,onMemory=()=>{},onReward=()=>{},onUnlock=()=>{}}={}){
  let data={bond:0,mood:72,energy:82,day:dayOf(now()),earned:0,memories:[],rewards:{}},walk=0,snow=0,rest=0,shore=0,shorePeriod='',quiet=0,saveAt=0;
- try{const old=JSON.parse(storage?.getItem(KEY));if(old){data.bond=clamp(number(old.bond),0,100);data.mood=clamp(number(old.mood,72),0,100);data.energy=clamp(number(old.energy,82),25,100);data.day=typeof old.day==='string'?old.day:data.day;data.earned=clamp(number(old.earned),0,CAP);data.memories=Array.isArray(old.memories)?old.memories.filter(m=>MEMORY_DEFINITIONS[m.id]&&Number.isFinite(m.at)).slice(0,8).map(m=>({id:m.id,at:m.at,...(typeof m.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.photo)&&m.photo.length<100000?{photo:m.photo}:{})})):[];for(const [key,value] of Object.entries(old.rewards||{}))if(['reply','walk','place:pavilion','place:lake','place:lantern'].includes(key)&&Number.isFinite(value))data.rewards[key]=value;}}catch{}
+ try{const old=JSON.parse(storage?.getItem(KEY));if(old){data.bond=clamp(number(old.bond),0,100);data.mood=clamp(number(old.mood,72),0,100);data.energy=clamp(number(old.energy,82),25,100);data.day=typeof old.day==='string'?old.day:data.day;data.earned=clamp(number(old.earned),0,CAP);data.memories=Array.isArray(old.memories)?old.memories.filter(m=>MEMORY_DEFINITIONS[m.id]&&Number.isFinite(m.at)).slice(0,8).map(m=>({id:m.id,at:m.at,...(typeof m.photo==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(m.photo)&&m.photo.length<100000?{photo:m.photo}:{})})):[];for(const [key,value] of Object.entries(old.rewards||{}))if(storedRewards.has(key)&&Number.isFinite(value))data.rewards[key]=value;}}catch{}
  const save=()=>{try{storage?.setItem(KEY,JSON.stringify(data));}catch{}};
  function newDay(){if(data.day!==dayOf(now())){data.day=dayOf(now());data.earned=0;}}
  function reward(key,points,cooldown=0){newDay();if(data.rewards[key]!=null&&now()-data.rewards[key]<cooldown)return 0;data.rewards[key]=now();const before=data.bond,gained=Math.min(points,CAP-data.earned,100-data.bond);data.bond+=gained;data.earned+=gained;save();if(gained>0)onReward({reason:key,points:gained,bond:data.bond});for(const stage of BOND_STAGES)if(before<stage.at&&data.bond>=stage.at)onUnlock({...stage});return gained;}
@@ -28,7 +30,7 @@ export function createCompanionProgress(storage,{now=Date.now,onMemory=()=>{},on
    this._elapsed=(this._elapsed||0)+dt;if(this._elapsed>=30){this._elapsed=0;save();}
   },
   reply(){if(data.rewards.reply!=null&&now()-data.rewards.reply<60000)return 0;data.mood=clamp(data.mood+2,0,100);return reward('reply',1,60000);},
-  visit(place){if(!['pavilion','lake','lantern'].includes(place))return 0;if(place==='lantern')collect('lantern');return reward('place:'+place,2,1200000);},
+  visit(place){if(!rewardPlaces.includes(place))return 0;if(place==='lantern')collect('lantern');return reward('place:'+place,2,1200000);},
   photo(thumbnail){return collect('photo',typeof thumbnail==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(thumbnail)&&thumbnail.length<100000?thumbnail:undefined);},
   snapshot(){newDay();const stage=[...BOND_STAGES].reverse().find(s=>data.bond>=s.at),next=BOND_STAGES.find(s=>s.at>data.bond);return {bond:data.bond,mood:Math.round(data.mood),energy:Math.round(data.energy),stage:stage.name,next:next?{...next}:null,earned:data.earned,dailyCap:CAP,quietUnlocked:data.bond>=10,storyUnlocked:data.bond>=25,waveUnlocked:data.bond>=50,memories:data.memories.map(m=>({...m,...MEMORY_DEFINITIONS[m.id]})),activity:{walking:Math.min(walk,120),winter:Math.min(snow,60),resting:Math.min(rest,6),shore:Math.min(shore,5),quiet:Math.min(quiet,30)},moodName:data.energy<42?'有些疲倦':data.mood>=80?'安心':data.mood>=73?'愉快':'安静'};},
   lines(){const s=this.snapshot();return [s.bond>=25?'老朋友，今天也想和你多待一会儿。':s.bond>=10?'和你一起走路，已经越来越习惯了。':'我们还可以慢慢认识。',s.energy<42?'我想在亭子里歇一会儿，再陪你走。':s.moodName==='安心'?'这样安安静静待在一起，我很安心。':'今天还想往哪边走？'];},

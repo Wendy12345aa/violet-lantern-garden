@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {bridge,deckHeight,stream,trails} from './garden-plan.js';
+import {bridge,deckHeight,stream,trails} from './garden-plan.js?rev=home';
 
 // Batch repeated stones, boards and shrubs. The garden stays fixed as meadow tiles recycle.
 export function createTrails(scene){

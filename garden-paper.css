@@ -134,3 +134,5 @@ body:has(#companion-speech:not([hidden])) header,.chat-open header{visibility:hi
 #journal progress::-webkit-progress-value{background:linear-gradient(90deg,#9881c5,#d58aa9);border-radius:10px}
 #journal #letter-text{background:#f9ece1;border-radius:12px;padding:13px;line-height:2}
 @media(max-width:480px){#journal{padding:0 16px 16px}#journal li{gap:10px}}
+
+#meadow-controls .home-places:before{content:"花间小院";grid-column:1/-1;font:600 14px system-ui;color:var(--mulberry)}
