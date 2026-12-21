@@ -1,5 +1,5 @@
 import {mountChat} from './garden-chat.js?rev=chatideas';
-import {addVioletJewelry} from './violet-jewelry.js?rev=softsmile';
+import {addVioletJewelry} from './violet-jewelry.js?rev=roundjaw';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
 import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';
@@ -10,7 +10,7 @@ import {createGardenMemory} from './garden-memory.js';
 import {localSceneLines} from './local-dialogue.js';
 import {createGardenWeather} from './garden-weather.js';
 import {createPhotoCapture,photoFilename} from './photo-mode.js';
-import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=chin';
+import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=roundjaw';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
 import {createFlowerMeadow} from './flower-meadow.js?rev=softfield';

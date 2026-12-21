@@ -32,22 +32,17 @@ export function addVioletJewelry(model){
     float lash=(1.-smoothstep(1.,3.4,abs(eye.y-lid)))*oval*smoothstep(.05,.35,blink);
     diffuseColor.rgb=mix(diffuseColor.rgb,skinTone,cover);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.026,.03),lash);
-    vec2 mouth=(face.xy-vec2(0.,1.37))*1000.;
-    float mouthWeight=max(smile,violetExpression.z);
-    float lipMask=1.-smoothstep(.64,1.,length(mouth/vec2(26.,12.)));
-    // Keep the painted resting lips. Taper the animated line at both corners.
-    float speaking=violetExpression.w;
-    float u=mouth.x/mix(14.+5.*smile,12.+2.*smile,speaking);
-    float arch=max(0.,1.-u*u);
-    float opening=violetExpression.z*arch;
-    float curve=smile*mix(.018*mouth.x*mouth.x-2.,3.6*u*u-.8,speaking)-opening*.65;
-    float stroke=abs(mouth.y-curve);
-    float lip=(1.-smoothstep(.68,1.08,u))*
-              (1.-smoothstep(.25+opening*1.35,2.25+opening*1.65,stroke));
-    float restingLip=1.-smoothstep(.76,1.17,length(vec2(u,stroke/1.6)));
-    vec3 restingTint=mix(skinTone,vec3(.29,.065,.07),restingLip);
-    vec3 tint=mix(restingTint,mix(skinTone,vec3(.45,.135,.128),lip*.82),speaking);
-    diffuseColor.rgb=mix(diffuseColor.rgb,tint,lipMask*smoothstep(.0,.45,mouthWeight));
+    // Erase the low painted line before drawing the higher, curved mouth.
+    vec2 oldLip=(face.xy-vec2(0.,1.37))*1000.;
+    float erase=1.-smoothstep(.71,1.,length(oldLip/vec2(32.,13.)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.97,.64,.535),erase);
+    vec2 mouth=(face.xy-vec2(0.,1.386))*1000.;
+    float u=mouth.x/(13.+3.*smile);
+    float opening=violetExpression.z*max(0.,1.-u*u);
+    float curve=(1.7+2.8*smile)*u*u-1.-opening;
+    float ink=(1.-smoothstep(.68,1.08,u))*
+       (1.-smoothstep(.5+opening*1.35,2.55+opening*1.55,abs(mouth.y-curve)));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.088,.079),ink*.85);
    }
   `);
  };

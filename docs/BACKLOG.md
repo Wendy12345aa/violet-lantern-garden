@@ -127,3 +127,6 @@ wrist-motion.js 的 stabilizeFace 在角色加载时将脸部核心绑定到头�
 
 ## 下巴轮廓 chin
 stabilizeFace 在加载时轻微前移下巴尖并固定到头骨，保留原 GLB。未实测转头近景。
+
+## 下颌圆弧 roundjaw
+chin.js 细分下巴尖周围三角面并插值权重，violet-jewelry.js 将嘴上移至 1.386，统一静态与说话唇线。已在独立灯光下渲染静态及说话近景，嘴下仍有细小色点，未覆盖全动作。
