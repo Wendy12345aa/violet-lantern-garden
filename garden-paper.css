@@ -59,6 +59,7 @@ body #chat-panel{
 #chat-panel #chat-log p{background:#fff8ecf5;color:#4e3959;border:1px solid #fffaf1;box-shadow:0 2px 4px #58376524;font-size:14px}
 #chat-panel #chat-log .outgoing{background:#c7efd9f5;color:#254c43;border-color:#e8fff2}
 #chat-panel #chat-input{background:#fffcf6f5;color:var(--plum);border:1px solid #b69abb;padding:9px 13px}
+#chat-panel #chat-input:focus{outline:none;box-shadow:none;border-color:#92765e}
 #chat-input::placeholder{color:#846f89}
 #chat-panel #chat-status:not(:empty){color:#573e61;font-size:12px;background:#fff9edd9;padding:4px 9px;margin-top:6px;border-radius:12px}
 #chat-panel #chat-ideas button:is(:hover,:focus-visible){background:#ede1f7;color:#4e385e;border-color:#fff}
