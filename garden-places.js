@@ -20,8 +20,19 @@ export function createGardenPlaces(scene){
  function branch(parent,a,b,r,m){const A=new T.Vector3(...a),B=new T.Vector3(...b),o=cyl(parent,r,A.distanceTo(B),m,...A.clone().add(B).multiplyScalar(.5).toArray(),r*.65);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());return o;}
  function label(parent,text,y){const c=document.createElement('canvas');c.width=384;c.height=80;const ctx=c.getContext('2d');ctx.font='26px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=5;ctx.strokeStyle='#1e2238';ctx.strokeText(text,192,40);ctx.fillStyle='#eee5d4';ctx.fillText(text,192,40);const tex=new T.CanvasTexture(c),sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthWrite:false,transparent:true}));sprite.position.y=y;sprite.scale.set(2.5,.52,1);parent.add(sprite);}
  const groups=new Map();for(const p of GARDEN_PLACES){const g=new T.Group();g.name=p.id;g.position.set(p.x,0,p.z);root.add(g);groups.set(p.id,g);}
+ const posts=[];
+ function fadePosts(eye,actor,dt){
+  const dx=eye.x-actor.x,dz=eye.z-actor.z,len=dx*dx+dz*dz;
+  for(const post of posts){
+   const x=post.position.x+pavilion.position.x-actor.x,z=post.position.z+pavilion.position.z-actor.z;
+   const u=(x*dx+z*dz)/Math.max(.001,len);
+   const gap=Math.hypot(x-u*dx,z-u*dz);
+   const alpha=u>0&&u<1&&1+(eye.y-1)*u<3 ? .08+.92*T.MathUtils.smoothstep(gap,.35,.7) : 1;
+   post.material.opacity=T.MathUtils.damp(post.material.opacity,alpha,14,dt);
+  }
+ }
  const pavilion=groups.get('pavilion');cyl(pavilion,2.75,.16,stone,0,.05,0,2.75,6);
- for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*2.05,z=Math.sin(a)*2.05;cyl(pavilion,.065,2.65,wood,x,1.4,z);sphere(pavilion,trim,x,2.75,z,.13);}
+ for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*2.05,z=Math.sin(a)*2.05;const post=cyl(pavilion,.065,2.65,wood.clone(),x,1.4,z);post.material.transparent=true;posts.push(post);sphere(pavilion,trim,x,2.75,z,.13);}
  const roofPositions=[],roofColors=[],roofPalette=['#5e5369','#685b72','#74627c','#584e65'].map(c=>new T.Color(c));
  function roofPoint(t,a){const local=((a+Math.PI/6)%(Math.PI/3)+Math.PI/3)%(Math.PI/3)-Math.PI/6,r=t*3.15*Math.cos(Math.PI/6)/Math.cos(local),y=3.82-1.68*t+.96*t*t+.10*Math.pow(Math.abs(Math.sin(a*3)),8)*t*t;return [Math.cos(a)*r,y,Math.sin(a)*r];}
  // Individually separated curved tile courses keep readable depth at the eaves.
@@ -106,5 +117,5 @@ export function createGardenPlaces(scene){
  function update(seconds){waterUniforms.uTime.value=seconds;const glow=night||seconds<lanternUntil;lanternMat.emissiveIntensity=glow?1.15+.12*Math.sin(seconds*1.8):.22;const pulse=.96+.04*Math.sin(seconds*1.8);
   haloMat.opacity=glow?.82*pulse:0;haloMat.visible=glow;
   treeLight.intensity=glow?4.2*pulse:0;}
- return {places:GARDEN_PLACES,environment,update,lightLanterns(seconds){lanternUntil=seconds+18;},root};
+ return {fadePosts,places:GARDEN_PLACES,environment,update,lightLanterns(seconds){lanternUntil=seconds+18;},root};
 }

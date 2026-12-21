@@ -148,3 +148,11 @@ body:has(#companion-speech:not([hidden])) header,.chat-open header{visibility:hi
 #journal #life-log time,#journal #life-log small{margin:0;font-size:11px}
 #journal #life-empty{color:var(--mulberry);font-size:12px}
 #journal #life-diary>small{font-size:11px}
+#walk-stick:not([hidden]){position:fixed;z-index:8;pointer-events:none;display:grid;place-items:center;width:106px;height:106px;transform:translate(-50%,-50%);border-radius:50%;background:#36274147;border:2px solid #fff6dcaf;box-shadow:inset 0 0 0 6px #fff9ee24,0 2px 12px #29183436}
+#walk-stick i{width:41px;height:41px;border-radius:50%;background:radial-gradient(circle at 38% 28%,#fffdf4,#f1d9d5);box-shadow:0 3px 0 #986b91bf,0 4px 12px #38244452;border:2px solid #fff9eb}
+body:has(#walk-stick:not([hidden])) :is(#companion-hud,#hud-expand){visibility:hidden}
+@media(pointer:coarse),(max-width:600px){
+ body .visit-context #interact:not([hidden]){position:fixed;right:14px;bottom:calc(92px + env(safe-area-inset-bottom));white-space:nowrap;min-height:44px;padding:0 14px}
+ body .visit-context{transform:none}
+ body:has(#interact:not([hidden])) #companion-hud{max-width:calc(100vw - 155px);min-width:0}
+}
