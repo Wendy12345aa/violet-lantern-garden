@@ -207,7 +207,10 @@ try{const savedWeather=localStorage.getItem('violet-weather');if(weather.setMode
 
 
 // Keep the menu controls as the single source of scene and movement changes.
-const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>keys.clear(),()=>{
+const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>{
+ keys.clear();$('companion-speech').hidden=true;naturalPauses.cancel(t);
+ conversationPose?.trigger(t);expressions?.notice(t);
+},()=>{
  conversationPose?.trigger(t);expressions?.notice(t);
  if(!visit&&!gesture)speechPauseUntil=t+3.2;
 },line=>{
@@ -270,10 +273,11 @@ toggle('roam',true);
 for(const id of ['roam','run','reset','model'])$(id).addEventListener(id==='model'?'change':'click',()=>cancelVisit());
 function updateVisit(dt,moving){
  const pavilion=GARDEN_PLACES[0],platformDistance=Math.hypot(pet.position.x-pavilion.x,pet.position.z-pavilion.z);if(selectedModel!=='prototype')body.position.y=.13*(1-T.MathUtils.smoothstep(platformDistance,2.55,2.85));
- if(!photoMode&&visit?.stage==='travel'&&!moving)interact(visit.place);
+ if(!chat.open&&!photoMode&&visit?.stage==='travel'&&!moving)interact(visit.place);
  if(visit?.stage==='interact'){
-  const desired=visit.place.facing;pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*4);
-  if(!photoMode&&t>visit.until){visit=null;gesture=null;if(autoTour)requestVisit(GARDEN_PLACES[tourIndex++%GARDEN_PLACES.length].id);}
+  const desired=visit.place.facing;if(!chat.open||visit.place.id==='pavilion')pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*4);
+  if(chat.open)visit.until+=dt;
+  if(!chat.open&&!photoMode&&t>visit.until){visit=null;gesture=null;if(autoTour)requestVisit(GARDEN_PLACES[tourIndex++%GARDEN_PLACES.length].id);}
  }
  const sitting=visit?.stage==='interact'&&visit.place.id==='pavilion'&&Math.abs(Math.atan2(Math.sin(visit.place.facing-pet.rotation.y),Math.cos(visit.place.facing-pet.rotation.y)))<.1;
  if(sitting)seatingActive=true;
@@ -292,7 +296,7 @@ function updateVisit(dt,moving){
  if(!visit)$('place-hint').textContent=nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
  garden.update(t);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';$('goal-start').disabled=!rigReady||selectedModel!=='rigged';
- if(!photoMode&&rigReady&&t>=welcomeAt){welcomeAt=Infinity;const bond=progress.snapshot();showSpeech(bond.bond>=25?'老朋友，你来了。今天也一起走走吧。':bond.bond>=10?'你来了，和我一起走路越来越习惯了吧。':memory.greeting());if(bond.waveUnlocked&&!visit){gesture='Wave';setAction('Wave',true);speechPauseUntil=t+3.4;}}
+ if(!chat.open&&!photoMode&&rigReady&&t>=welcomeAt){welcomeAt=Infinity;const bond=progress.snapshot();showSpeech(bond.bond>=25?'老朋友，你来了。今天也一起走走吧。':bond.bond>=10?'你来了，和我一起走路越来越习惯了吧。':memory.greeting());if(bond.waveUnlocked&&!visit){gesture='Wave';setAction('Wave',true);speechPauseUntil=t+3.4;}}
  void dialogue.tick(dialogueContext(),{visible:!document.hidden&&!photoMode&&!chat.open&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
 }
 
@@ -306,20 +310,44 @@ $('photo-save').onclick=async()=>{
  catch{$('photo-status').textContent='保存失败，请重试';}finally{$('photo-save').disabled=false;}
 };
 document.addEventListener('keydown',event=>{if(photoMode&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setPhotoMode(false);}});
-let start=null,last=null,dragged=false;const canvas=renderer.domElement;canvas.onpointerdown=e=>{start=last={x:e.clientX,y:e.clientY};dragged=false;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)dragged=true;if(dragged){angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);}last={x:e.clientX,y:e.clientY};};canvas.onpointerup=e=>{if(start&&!dragged&&!photoMode){const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true);}}start=null;};canvas.onpointercancel=()=>start=null;canvas.onwheel=e=>{if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};
-window.onkeydown=e=>{if(photoMode||$('journal').open)return;if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>keys.clear();
+let start=null,last=null,dragged=false;const canvas=renderer.domElement;canvas.onpointerdown=e=>{if(chat.open)return;start=last={x:e.clientX,y:e.clientY};dragged=false;canvas.setPointerCapture(e.pointerId);};canvas.onpointermove=e=>{if(!start)return;const dx=e.clientX-last.x,dy=e.clientY-last.y;if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)dragged=true;if(dragged){angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);}last={x:e.clientX,y:e.clientY};};canvas.onpointerup=e=>{if(start&&!dragged&&!photoMode&&!chat.open){const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true);}}start=null;};canvas.onpointercancel=()=>start=null;canvas.onwheel=e=>{if(chat.open)return;if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};
+window.onkeydown=e=>{if(chat.open||photoMode||$('journal').open)return;if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>keys.clear();
 let viewTop=0,viewHeight=innerHeight,cameraFraming=1;
 function resize(){const narrow=innerWidth<650,wide=innerWidth>=1100,height=Math.max(360,innerHeight);viewTop=wide?0:narrow?118:70;const bottom=62;viewHeight=Math.max(100,height-viewTop-bottom);cameraFraming=Math.max(1,height/viewHeight*.88);camera.aspect=innerWidth/height;camera.setViewOffset(innerWidth,height,0,height/2-(viewTop+viewHeight/2),innerWidth,height);camera.updateProjectionMatrix();renderer.setSize(innerWidth,height);renderer.setViewport(0,0,innerWidth,height);}window.onresize=resize;resize();
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);atmosphereTime+=dt;if(!photoMode)t+=dt;const motionDt=photoMode?0:dt;const dir=new T.Vector3((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),0,(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0));if(!photoMode&&dir.lengthSq()){roam=false;toggle('roam',false);moveTo(pet.position.clone().setY(0).add(dir.normalize().multiplyScalar(.5)),true);}if(!photoMode)naturalPause=naturalPauses.update(t,{eligible:!document.hidden&&roam&&rigReady&&!visit&&!gesture&&!runMode&&!keys.has('shift')&&!$('journal').open&&t>=speechPauseUntil&&t>=quietUntil,energy:companionState.energy,place:sceneContext().place});if(!photoMode&&!naturalPause&&roam&&(rigReady||selectedModel!=='rigged')&&t>=speechPauseUntil&&(t>nextRoam||target.clone().sub(pet.position).setY(0).length()<.15)){const a=pet.rotation.y+(Math.random()-.5)*2.5,r=3+Math.random()*3;moveTo(pet.position.clone().add(new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)));nextRoam=t+24;}
+// Compose the conversation separately so orbit, zoom and follow settings survive closing.
+let closeness=0;
+const chatTarget=new T.Vector3(),chatEye=new T.Vector3();
+const readingLight=new T.DirectionalLight(0xffdfc2,0);
+scene.add(readingLight,readingLight.target);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function frameChat(dt,active){
+ if(!closeness&&!active)return;
+ closeness=reduceMotion.matches?Number(active):T.MathUtils.clamp(closeness+(active?1:-1)*dt/1.05,0,1);
+ const blend=T.MathUtils.smoothstep(closeness,0,1);
+ const h=Math.max(innerHeight,360),stack=innerWidth<=640&&innerHeight>480;
+ const yaw=angle+restAmount*Math.atan2(Math.sin(pet.rotation.y-angle),Math.cos(pet.rotation.y-angle));
+ const range=stack?3.65:2.55;
+ chatTarget.copy(pet.position);chatTarget.y+=1.64-restAmount*.28;
+ chatEye.set(Math.sin(yaw)*range,.21,Math.cos(yaw)*range).add(chatTarget);
+ camera.position.lerp(chatEye,blend);
+ chatTarget.lerpVectors(center,chatTarget,blend);
+ camera.lookAt(chatTarget);
+ const side=stack?0:Math.min(innerWidth*.255,204);
+ const top=h/2-(viewTop+viewHeight/2);
+ camera.setViewOffset(innerWidth,h,side*blend,T.MathUtils.lerp(top,stack?h*.226:0,blend),innerWidth,h);
+ readingLight.position.copy(camera.position);readingLight.position.y+=1.2;
+ readingLight.target.position.copy(chatTarget);readingLight.intensity=.46*blend;
+}
+function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);atmosphereTime+=dt;if(!photoMode)t+=dt;const motionDt=photoMode?0:dt;const chatting=chat.open&&!photoMode;const dir=new T.Vector3((keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),0,(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0));if(!photoMode&&dir.lengthSq()){roam=false;toggle('roam',false);moveTo(pet.position.clone().setY(0).add(dir.normalize().multiplyScalar(.5)),true);}if(!photoMode)naturalPause=naturalPauses.update(t,{eligible:!chatting&&!document.hidden&&roam&&rigReady&&!visit&&!gesture&&!runMode&&!keys.has('shift')&&!$('journal').open&&t>=speechPauseUntil&&t>=quietUntil,energy:companionState.energy,place:sceneContext().place});if(!chatting&&!photoMode&&!naturalPause&&roam&&(rigReady||selectedModel!=='rigged')&&t>=speechPauseUntil&&(t>nextRoam||target.clone().sub(pet.position).setY(0).length()<.15)){const a=pet.rotation.y+(Math.random()-.5)*2.5,r=3+Math.random()*3;moveTo(pet.position.clone().add(new T.Vector3(Math.sin(a)*r,0,Math.cos(a)*r)));nextRoam=t+24;}
 while(route.length&&Math.hypot(route[0].x-pet.position.x,route[0].z-pet.position.z)<.08)route.shift();
 const waypoint=route.length?new T.Vector3(route[0].x,0,route[0].z):target;
-const delta=waypoint.clone().sub(pet.position).setY(0),moving=!photoMode&&!naturalPause&&!seatingActive&&t>=speechPauseUntil&&(selectedModel!=='rigged'||rigReady)&&delta.length()>.07,isRunning=selectedModel==='rigged'&&rigReady&&(runMode||keys.has('shift'));locomotionSpeed=T.MathUtils.damp(locomotionSpeed,isRunning?runSpeed:.32,9,dt);if(moving){const step=Math.min(delta.length(),dt*(selectedModel==='rigged'?locomotionSpeed:1.6));pet.position.add(delta.normalize().multiplyScalar(step));keepOutsideGarden(pet.position);const desired=Math.atan2(delta.x,delta.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*9);}else ring.visible=false;
+const delta=waypoint.clone().sub(pet.position).setY(0),moving=!chatting&&!photoMode&&!naturalPause&&!seatingActive&&t>=speechPauseUntil&&(selectedModel!=='rigged'||rigReady)&&delta.length()>.07,isRunning=selectedModel==='rigged'&&rigReady&&(runMode||keys.has('shift'));locomotionSpeed=T.MathUtils.damp(locomotionSpeed,isRunning?runSpeed:.32,9,dt);if(moving){const step=Math.min(delta.length(),dt*(selectedModel==='rigged'?locomotionSpeed:1.6));pet.position.add(delta.normalize().multiplyScalar(step));keepOutsideGarden(pet.position);const desired=Math.atan2(delta.x,delta.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*9);}else ring.visible=false;
 currentActivity=t<quietUntil?'quiet':moving?(visit?.stage==='travel'?'travel':isRunning?'run':'walk'):seatingActive?'rest':naturalPause?'pause':'idle';
 if(seatingActive)keepOutsideLake(pet.position);else keepOutsideGarden(pet.position);
 const jumping=selectedModel==='rigged'?gesture==='HappyJump':t-jumpStart<.85;pet.position.y=selectedModel!=='rigged'&&jumping?Math.sin((t-jumpStart)/.85*Math.PI)*.85:0;body.position.y=selectedModel==='prototype'?(moving?Math.abs(Math.sin(t*9))*.055:Math.sin(t*2)*.018):0;body.rotation.z=selectedModel==='prototype'&&moving?Math.sin(t*9)*.035:0;if(selectedModel==='prototype')character.update(t,moving);
 conversationPose?.reset();naturalPose?.reset();
 if(mixer&&selectedModel==='rigged'){applyRestPose?.reset?.();setAction(seatingActive?'IdleBreathing':moving?(isRunning?'Running':'Walking'):gesture||'IdleBreathing');mixer.update(motionDt);}updateVisit(motionDt,moving);
-if(!photoMode&&t<speechPauseUntil&&!seatingActive){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
+if(!photoMode&&(chatting||t<speechPauseUntil)&&!seatingActive&&!(visit?.stage==='interact'&&visit.place.id==='pavilion')){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
 if(selectedModel==='rigged')naturalPose?.update(naturalPause);
 expressions?.update(t);
 if(selectedModel==='rigged')conversationPose?.update(t,motionDt,camera,pet.rotation.y,{moving,seated:seatingActive});
@@ -328,6 +356,6 @@ if(t>=nextProgressRefresh){companionState=progress.snapshot();nextProgressRefres
 for(const button of motionButtons)button.setAttribute('aria-pressed',String(selectedModel==='rigged'&&rigReady&&!moving&&(gesture===button.dataset.motion||!gesture&&button.dataset.motion==='IdleBreathing')));
 const waiting=selectedModel==='rigged'?!rigReady:selectedModel==='meshy'?!modelReady:false;const failed=selectedModel==='rigged'?rigFailed:modelFailed;
 $('status').textContent=waiting?(failed?'加载失败':'模型加载中'):gesture&&selectedModel==='rigged'?motionNames[gesture]:jumping?'跳跃中':moving?(selectedModel==='meshy'?'正在移动':isRunning?'正在跑步':'正在散步'):portrait?'近距离查看':t<quietUntil?'安静陪伴':naturalPause?({flowers:'停下看花',view:'望望远方',sleeve:'整理衣袖'}[naturalPause.kind]):roam?'看看花海的风景':selectedModel==='rigged'?'待机呼吸':'庭院休息中';
-const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);camera.updateMatrixWorld();positionSpeech();weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
+const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);camera.updateMatrixWorld();positionSpeech();weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();

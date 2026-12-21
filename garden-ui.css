@@ -67,3 +67,23 @@ body::after{content:"";position:fixed;inset:auto 0 0;height:155px;background:lin
 #chat-status:not(:empty){padding-top:8px}
 @media(max-width:600px){#chat-toggle{right:132px;bottom:20px}#chat-panel{right:12px;bottom:68px;width:calc(100vw - 24px);height:min(420px,calc(100dvh - 140px))}.chat-open .companion-hud,.chat-open #hud-expand,.chat-open .visit-context{display:none!important}}
 @media(max-height:480px){#chat-panel{top:6px;bottom:6px;height:auto;padding:10px}}
+
+/* A quiet portrait beside the letter thread. */
+.chat-light{position:fixed;inset:0;overflow:hidden;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at 38% 40%,transparent 30%,#23173855 95%),linear-gradient(0deg,#241a3738,transparent 28%)}
+.chat-open .chat-light{opacity:1}
+.chat-light i{position:absolute;bottom:5%;left:9%;width:7px;height:7px;border-radius:70% 10%;background:#ffe3ad;box-shadow:0 0 12px 3px #ffc07888;opacity:0}
+.chat-open .chat-light i{animation:lantern-float 9s ease-in-out infinite}
+.chat-light i:nth-child(2){left:51%;animation-delay:-4s}
+.chat-light i:nth-child(3){left:22%;animation-delay:-7s}
+.chat-light i:nth-child(4){left:62%;animation-delay:-2s}
+@keyframes lantern-float{0%{transform:translateY(0)}35%{opacity:.8}65%{opacity:.45}100%{transform:translate(5vw,-76vh) rotate(160deg);opacity:0}}
+.chat-open :is(.garden-quick,.companion-hud,#hud-expand,.visit-context,#journal-quick,#controls-toggle,#chat-toggle){opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility .35s}
+#chat-panel{box-sizing:border-box;bottom:9%;right:4%;height:min(540px,82dvh);border-radius:26px 26px 26px 9px;background:linear-gradient(170deg,#2a2038bd,#241d343d 34%,#21182f59 62%,#211931dc);border-color:#ffe7bd47}
+.chat-heading strong{color:#ffebca}
+.chat-heading strong:before{content:'✿';display:inline-block;margin-right:9px;color:#efba99;transform:rotate(-16deg);font-size:16px}
+#chat-log .incoming{background:#30263ee6;border-radius:4px 17px 17px 17px;color:#fff3e2}
+#chat-log p{line-height:1.7;animation:letter-arrive .32s ease-out}
+@keyframes letter-arrive{from{opacity:0;transform:translateY(7px)}}
+@media(max-width:640px) and (min-height:481px){#chat-panel{bottom:8px;right:10px;width:calc(100vw - 20px);height:54dvh;padding:12px}#chat-panel small{margin:3px 0}}
+@media(max-height:480px){#chat-panel{top:5px;bottom:5px;right:6px;height:auto;width:48vw;padding:8px}#chat-panel small{margin:2px 0}}
+@media(prefers-reduced-motion:reduce){.chat-light i,#chat-log p{animation:none!important}}
