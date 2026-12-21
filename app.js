@@ -1,3 +1,4 @@
+import {createLightCycle} from './light-cycle.js';
 import {mountChat} from './garden-chat.js?rev=chatideas';
 import {addVioletJewelry} from './violet-jewelry.js?rev=roundjaw';
 import * as T from './three.module.js';
@@ -13,8 +14,8 @@ import {createPhotoCapture,photoFilename} from './photo-mode.js';
 import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=roundjaw';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
-import {createFlowerMeadow} from './flower-meadow.js?rev=softfield';
-import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=branch-hooks';
+import {createFlowerMeadow} from './flower-meadow.js?rev=light';
+import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=light';
 import {createRestPose} from './rest-pose.js?rev=seat-dialogue-v1';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js';
 import {seatPosition} from './seat-transition.js';
@@ -232,16 +233,15 @@ new GLTFLoader().load('./violet-blossom.glb',gltf=>{
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);importedModel.add(model);modelReady=true;selectModel();
 },undefined,error=>{console.error('GLB load failed',error);modelFailed=true;selectModel();});
 const faceFill=new T.DirectionalLight(0xffeee2,.65);faceFill.position.set(-2,2.5,6);scene.add(faceFill,faceFill.target);
+const lighting=createLightCycle(sun,ambient,faceFill,scene,flowers);
 let night=false,season='spring',period='day';
 const seasonFog={spring:'#d4c2d4',summer:'#c5decc',autumn:'#d7bea1',winter:'#cbd8e7'};
 function applyEnvironment(){
  night=period==='night';document.documentElement.dataset.theme=night?'night':'day';document.documentElement.dataset.period=period;
  $('night').value=period;
  const fog=night?'#151f37':period==='dawn'?'#dac5d4':period==='sunset'?'#d2ad9f':seasonFog[season];
- scene.fog.color.set(fog);scene.background.set(fog);scene.fog.near=night?22:30;scene.fog.far=night?69:84;
- ambient.color.set(night?'#a3b5f2':period==='dawn'?'#e5c9ec':period==='sunset'?'#ead0dc':'#e6e6ff');ambient.groundColor.set(night?'#354258':'#596a4d');ambient.intensity=night?.9:period==='day'?2.1:1.6;
- sun.color.set(night?'#bacdfc':period==='dawn'?'#ffb6a5':period==='sunset'?'#ffb376':'#ffe7ce');sun.intensity=night?1.15:period==='day'?2.3:1.7;
- faceFill.color.set(night?'#c9d6ff':'#ffeee2');faceFill.intensity=night?.75:.65;renderer.toneMappingExposure=night?1.05:.95;
+ scene.fog.color.set(fog);scene.background.set(fog);lighting.select(period);
+ renderer.toneMappingExposure=night?1.05:.95;
  flowers.setTimeOfDay(period);garden.environment(night,season,period);weather.environment(season,night);
 }
 function chooseSeason(value){if(!flowers.setSeason(value))return;season=value;music.setSeason(value);$('season').value=value;document.documentElement.dataset.season=value;applyEnvironment();try{localStorage.setItem('violet-meadow-season',value);}catch{}}
@@ -404,6 +404,6 @@ if(t>=nextProgressRefresh){companionState=progress.snapshot();nextProgressRefres
 for(const button of motionButtons)button.setAttribute('aria-pressed',String(selectedModel==='rigged'&&rigReady&&!moving&&(gesture===button.dataset.motion||!gesture&&button.dataset.motion==='IdleBreathing')));
 const waiting=selectedModel==='rigged'?!rigReady:selectedModel==='meshy'?!modelReady:false;const failed=selectedModel==='rigged'?rigFailed:modelFailed;
 $('status').textContent=waiting?(failed?'加载失败':'模型加载中'):gesture&&selectedModel==='rigged'?motionNames[gesture]:jumping?'跳跃中':moving?(selectedModel==='meshy'?'正在移动':isRunning?'正在跑步':'正在散步'):portrait?'近距离查看':t<quietUntil?'安静陪伴':naturalPause?({flowers:'停下看花',view:'望望远方',sleeve:'整理衣袖'}[naturalPause.kind]):roam?'看看花海的风景':selectedModel==='rigged'?'待机呼吸':'庭院休息中';
-const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);sun.position.set(pet.position.x-12,18,pet.position.z+8);sun.target.position.set(pet.position.x,.8,pet.position.z);faceFill.position.set(pet.position.x-2,3,pet.position.z+6);faceFill.target.position.copy(pet.position);renderer.render(scene,camera);photoCapture.captureFrame();}
+const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,portrait?1.65:1.15,0)):viewAnchor;center.lerp(desiredCenter,1-Math.exp(-dt*4));const cameraDistance=distance*cameraFraming;camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});flowers.update(pet.position,t,center);lighting.update(camera,pet.position,weather.state());renderer.render(scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();

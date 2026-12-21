@@ -63,24 +63,46 @@ export function createGardenPlaces(scene){
  attachLakeReflection(water,waterUniforms,{mobile:matchMedia('(max-width:650px)').matches});
  for(let i=0;i<22;i++){const a=i*Math.PI*2/22;sphere(lake,stone,Math.cos(a)*4.4,.10,Math.sin(a)*4.4,.19+(i%3)*.05,.12,.22);}
  label(lake,'月 光 湖',1.8);
- const tree=groups.get('lantern');cyl(tree,2.7,.08,mat('#817b69'),0,.01,0,2.7,32);
+ const tree=groups.get('lantern');
+ const roots=mat('#928672');
+ roots.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec3 gardenWorld=(vec4(-vViewPosition,1.)*viewMatrix).xyz;
+   vec2 localRoot=gardenWorld.xz+cameraPosition.xz-vec2(0.,11.);
+   float shade=smoothstep(.0,2.68,length(localRoot));
+   diffuseColor.rgb*=mix(vec3(.35,.31,.4),vec3(1.),shade);
+  `);
+ };
+ cyl(tree,2.7,.08,roots,0,.01,0,2.7,32);
  const bark=wood.clone();bark.color.set('#725b48');bark.roughness=1;bark.bumpScale=.045;
  function curvedBranch(points,r){const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),geo=new T.TubeGeometry(curve,14,r,7,false),pos=geo.attributes.position;for(let i=0;i<=14;i++){const center=curve.getPointAt(i/14),factor=1-i/14*.72;for(let k=0;k<=7;k++){const v=new T.Vector3().fromBufferAttribute(pos,i*8+k).sub(center).multiplyScalar(factor).add(center);pos.setXYZ(i*8+k,v.x,v.y,v.z);}}pos.needsUpdate=true;geo.computeVertexNormals();return mesh(tree,geo,bark);}
  curvedBranch([[0,0,0],[-.08,.8,.05],[.11,1.55,-.06],[.02,2.25,.03],[.16,3.05,0]],.17);
  const anchors=[],crown=[];for(let i=0;i<9;i++){const a=i*2.399,r=1.0+(i%3)*.28,x=Math.cos(a)*r,z=Math.sin(a)*r,h=2.65+(i%4)*.19;anchors.push([x,h,z]);curvedBranch([[.07,1.25+(i%3)*.25,0],[x*.35,2.1,z*.38],[x*.75,h-.15,z*.75],[x,h,z]],.055);for(let j=0;j<3;j++){const A=a+j*.8,X=x+Math.cos(A)*.55,Z=z+Math.sin(A)*.55;curvedBranch([[x*.75,h-.15,z*.75],[x,h,z],[X,h+.32+(j%2)*.2,Z]],.019);crown.push([X,h+.35,Z]);}}
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.055,.07,0,0,.18,0,0,0,0,0,.18,0,-.055,.07,0,0,0,0,0,.09,.012,.055,.07,0,0,0,0,-.055,.07,0,0,.09,.012],3));leafGeo.computeVertexNormals();leaf.side=T.DoubleSide;
- const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const c=crown[i%crown.length],seed=Math.sin(i*127.1+3)*43758.5453,f=seed-Math.floor(seed),a=i*2.399,r=Math.sqrt(f)*.6;leafDummy.position.set(c[0]+Math.cos(a)*r,c[1]+Math.sin(i*2.7)*.44,c[2]+Math.sin(a)*r);leafDummy.rotation.set(Math.sin(i)*1.2,a,Math.cos(i*1.3)*1.1);leafDummy.scale.setScalar(.60+f*.65);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);}foliage.castShadow=true;tree.add(foliage);
+ const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const c=crown[i%crown.length],seed=Math.sin(i*127.1+3)*43758.5453,f=seed-Math.floor(seed),a=i*2.399,r=Math.sqrt(f)*.6;leafDummy.position.set(c[0]+Math.cos(a)*r,c[1]+Math.sin(i*2.7)*.44,c[2]+Math.sin(a)*r);leafDummy.rotation.set(Math.sin(i)*1.2,a,Math.cos(i*1.3)*1.1);leafDummy.scale.setScalar(.60+f*.65);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);}foliage.castShadow=true;foliage.receiveShadow=true;tree.add(foliage);
  const lanterns=[];for(let i=0;i<8;i++){const [x,h,z]=anchors[i],y=h-.79-(i%3)*.13;
   branch(tree,[x,h+.008,z],[x,y+.18,z],.012,trim);
   sphere(tree,trim,x,h,z,.032,.035,.032);
   cyl(tree,.025,.055,trim,x,y+.21,z,.018,8);
   const profile=[new T.Vector2(.055,-.18),new T.Vector2(.11,-.145),new T.Vector2(.15,-.07),new T.Vector2(.155,.04),new T.Vector2(.12,.135),new T.Vector2(.06,.18)],l=mesh(tree,new T.LatheGeometry(profile,20),lanternMat,x,y,z);cyl(tree,.075,.025,trim,x,y+.19,z,.075,12);cyl(tree,.07,.025,trim,x,y-.19,z,.07,12);for(let k=0;k<8;k++){const A=k*Math.PI/4,points=profile.map(p=>new T.Vector3(x+Math.cos(A)*(p.x+.003),y+p.y,z+Math.sin(A)*(p.x+.003)));mesh(tree,new T.TubeGeometry(new T.CatmullRomCurve3(points),12,.004,4,false),trim);}cyl(tree,.018,.15,trim,x,y-.29,z,.012,6);lanterns.push(l);}
+ // A single radial texture softens the paper lanterns without additional lights.
+ const halo=document.createElement('canvas');halo.width=halo.height=64;
+ const pen=halo.getContext('2d'),fade=pen.createRadialGradient(32,32,0,32,32,32);
+ fade.addColorStop(0,'#ffd688');fade.addColorStop(.34,'#ffad5845');fade.addColorStop(1,'#ffac5400');
+ pen.fillStyle=fade;pen.fillRect(0,0,64,64);
+ const haloMap=new T.CanvasTexture(halo);haloMap.colorSpace=T.SRGBColorSpace;
+ const haloMat=new T.SpriteMaterial({map:haloMap,blending:T.AdditiveBlending,transparent:true,depthWrite:false,opacity:0});
+ for(const lamp of lanterns){
+  const sprite=new T.Sprite(haloMat);sprite.scale.set(1.24,1.36,1);lamp.add(sprite);
+ }
  const treeLight=new T.PointLight('#f5c78c',0,8,2);treeLight.position.set(0,2,0);tree.add(treeLight);label(tree,'灯 笼 树',4.15);
  let night=false,season='spring',lanternUntil=-1;
  function environment(on,nextSeason,period='day'){night=on;season=nextSeason;leaf.color.set({spring:'#8d9e7c',summer:'#527b62',autumn:'#b1834b',winter:'#b5c5d5'}[season]);foliage.count=season==='winter'?180:2160;bloom.color.set(season==='winter'?'#9eacd0':season==='autumn'?'#c0a579':'#b299d7');waterUniforms.uNight.value=on?1:0;waterUniforms.uWinter.value=season==='winter'?1:0;
    const colors=on?['#142725','#3a4e48','#596875']:period==='dawn'?['#46564f','#7d877a','#c5b8bf']:period==='sunset'?['#4d5145','#8a8771','#c9ac94']:['#344f48','#778675','#b8c5c4'];
    for(const [i,key] of ['uDeep','uShallow','uSky'].entries())waterUniforms[key].value.set(colors[i]);
  }
- function update(seconds){waterUniforms.uTime.value=seconds;const glow=night||seconds<lanternUntil;lanternMat.emissiveIntensity=glow?1.15+.12*Math.sin(seconds*1.8):.22;treeLight.intensity=glow?2.2:0;}
+ function update(seconds){waterUniforms.uTime.value=seconds;const glow=night||seconds<lanternUntil;lanternMat.emissiveIntensity=glow?1.15+.12*Math.sin(seconds*1.8):.22;const pulse=.96+.04*Math.sin(seconds*1.8);
+  haloMat.opacity=glow?.82*pulse:0;haloMat.visible=glow;
+  treeLight.intensity=glow?4.2*pulse:0;}
  return {places:GARDEN_PLACES,environment,update,lightLanterns(seconds){lanternUntil=seconds+18;},root};
 }

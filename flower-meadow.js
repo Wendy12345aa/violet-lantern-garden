@@ -33,7 +33,7 @@ function flowerGeometry(){
       color.setXYZ(i,.78+.32*r,.42+.62*r,.48+.59*r);
       normal.setXYZ(i,x*2.4,-1,z*2.4);
     }else if(y<.45){
-      const light=.42+Math.min(1,y*5)*.75;
+      const light=.69+Math.min(1,y*5)*.71;
       color.setXYZ(i,color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light);
     }
   }
@@ -41,6 +41,15 @@ function flowerGeometry(){
 }
 
 export function createFlowerMeadow(scene,{mobile=false}={}){
+  const lightDirection={value:new T.Vector3(-.65,1.3,-.72).normalize()},sunStrength={value:1};
+  // Share slow bands of light between the flowers and the grass below.
+  const cloudShader=`
+    uniform float uSunStrength;
+    vec3 fieldLight(vec2 xz,float seconds){
+      vec2 p=xz*.41+vec2(seconds*.043,seconds*.017);
+      float cloud=sin(p.x+.63*sin(p.y*1.72))+sin(p.y*1.19+.58*sin(p.x*1.37));
+      return mix(vec3(1.),mix(vec3(.66,.75,.89),vec3(1.13,1.06,.98),smoothstep(-1.55,1.12,cloud)),uSunStrength);
+    }`;
   const seasons={
     spring:{palette:['#eab7d1','#caa7df','#eccee2','#f6e4ec','#bfa5e2','#dabeea'],ground:'#70866a',top:'#a5b4d8',horizon:'#eed7dd',low:'#d1bdd9',growth:1},
     summer:{palette:['#fff4cb','#f2cf64','#fff9eb','#eedc8a','#f5e7b2','#ffffff'],ground:'#4d784d',top:'#79afd6',horizon:'#d2e8dc',low:'#b4cdb4',growth:1.15},
@@ -51,12 +60,14 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   const radius=mobile?2:3,count=mobile?112:256,tileCount=(radius*2+1)**2,time={value:0},petXZ={value:new T.Vector2()},wind={value:1},palette=['#baa5e0','#a58ad1','#d3a5ce','#edc4d4','#f3e9df','#dbc7ef'].map(c=>new T.Color(c));
   const geometry=flowerGeometry(),material=new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide});
   material.onBeforeCompile=shader=>{
-    shader.uniforms.uMeadowTime=time;shader.uniforms.uWind=wind;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
+    shader.uniforms.uSunStrength=sunStrength;shader.uniforms.uMeadowTime=time;shader.uniforms.uWind=wind;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+      ${cloudShader}
       uniform float uMeadowTime;uniform float uWind;uniform float uGrowth;uniform vec2 uPetXZ;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       vBloomColor=aBloomColor;vPetal=aPetal;
       vec2 rootXZ=modelMatrix[3].xz+instanceMatrix[3].xz;
+      vColor.rgb*=fieldLight(rootXZ,uMeadowTime);
       float bend=pow(clamp(position.y/.54,0.,1.),2.);
       float breeze=sin(uMeadowTime*1.25+rootXZ.x*.58+rootXZ.y*.29)*.037+sin(uMeadowTime*.7+rootXZ.y*.87)*.018;
       transformed.y*=uGrowth;transformed.x+=breeze*bend*uWind;transformed.z+=breeze*.42*bend*uWind;
@@ -64,7 +75,7 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       transformed.y*=1.-clearance*.78;transformed.xz+=normalize(away+vec2(.001))*clearance*.12*bend;
       float placeClear=max(1.-smoothstep(2.8,3.2,distance(rootXZ,vec2(-8.,-8.))),1.-smoothstep(4.35,4.7,distance(rootXZ,vec2(9.,-7.))));
       placeClear=max(placeClear,1.-smoothstep(2.6,3.,distance(rootXZ,vec2(0.,11.))));transformed.y*=1.-placeClear*.995;`);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vBloomColor;varying float vPetal;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vBloomColor,vPetal);');
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*uSunStrength*mix(.24,.065,vPetal);').replace('#include <common>','#include <common>\nuniform float uSunStrength;varying vec3 vBloomColor;varying float vPetal;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vBloomColor,vPetal);');
   };
   material.customProgramCacheKey=()=> 'flower-meadow-wind-v2';
   const pool=[],tiles=new Map(),dummy=new T.Object3D(),columns=Math.ceil(Math.sqrt(count));let currentX=Infinity,currentZ=Infinity,generation=0;
@@ -85,9 +96,12 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   }
   const groundMaterial=new T.MeshStandardMaterial({color:'#667e65',roughness:1});
   groundMaterial.onBeforeCompile=shader=>{
+    shader.uniforms.uMeadowTime=time;shader.uniforms.uSunStrength=sunStrength;shader.uniforms.uPetXZ=petXZ;
     shader.uniforms.uFarA=farA;shader.uniforms.uFarB=farB;
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vMeadowPosition;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvMeadowPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+      ${cloudShader}
+      uniform float uMeadowTime;uniform vec2 uPetXZ;
       varying vec3 vMeadowPosition;uniform vec3 uFarA;uniform vec3 uFarB;
       float meadowHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float turf(vec2 p){
@@ -105,10 +119,13 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       float grain=(turf(lawn*8.)-.5)*(1.-distant);
       diffuseColor.rgb*=mix(vec3(.49,.66,.76),vec3(1.29,1.12,.89),smoothstep(.22,1.16,sunfleck))+.14*grain;
       bloom=mix(bloom,.09,smoothstep(.12,.55,fwidth(field.x)+fwidth(field.y)));
-      diffuseColor.rgb=mix(diffuseColor.rgb,petal,bloom*distant*.9);`);
+      diffuseColor.rgb=mix(diffuseColor.rgb,petal,bloom*distant*.9);
+      diffuseColor.rgb*=fieldLight(lawn,uMeadowTime);
+      vec2 feet=(lawn-uPetXZ)*vec2(1.,1.25);
+      diffuseColor.rgb*=1.-.42*exp(-dot(feet,feet)*3.6);`);
   };
   const ground=new T.Mesh(new T.PlaneGeometry(320,320),groundMaterial);ground.rotation.x=-Math.PI/2;ground.position.y=-.025;ground.receiveShadow=true;scene.add(ground);
-  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color('#969fc4')},horizon:{value:new T.Color('#eed5d1')},low:{value:new T.Color('#c8b4ce')}},vertexShader:'varying vec3 vSky;void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 top;uniform vec3 horizon;uniform vec3 low;varying vec3 vSky;void main(){vec3 d=normalize(vSky);vec3 color=mix(horizon,top,smoothstep(0.,.46,d.y));color=mix(low,color,smoothstep(-.25,.03,d.y));float sun=max(dot(d,normalize(vec3(-.65,.20,-.72))),0.);color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);gl_FragColor=vec4(color,1.);#include <tonemapping_fragment>
+  const skyMaterial=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color('#969fc4')},horizon:{value:new T.Color('#eed5d1')},low:{value:new T.Color('#c8b4ce')}},vertexShader:'varying vec3 vSky;void main(){vSky=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform vec3 uLightDir;uniform float uSunStrength;uniform vec3 top;uniform vec3 horizon;uniform vec3 low;varying vec3 vSky;void main(){vec3 d=normalize(vSky);vec3 color=mix(horizon,top,smoothstep(0.,.46,d.y));color=mix(low,color,smoothstep(-.25,.03,d.y));float sun=max(dot(d,uLightDir),0.);color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);gl_FragColor=vec4(color,1.);#include <tonemapping_fragment>
       #include <colorspace_fragment>}`});
   // Shader includes need to start on their own preprocessor line.
   skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace(';#include',';\n#include');
@@ -116,7 +133,8 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   // tone/color transforms, otherwise equal hex colors still form a hard seam.
   skyMaterial.uniforms.uHorizonOutput={value:new T.Color('#d4c2d4').convertLinearToSRGB()};
   skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('uniform vec3 top;','uniform vec3 uHorizonOutput;uniform vec3 top;').replace('#include <colorspace_fragment>}','#include <colorspace_fragment>\n gl_FragColor.rgb=mix(uHorizonOutput,gl_FragColor.rgb,smoothstep(.015,.26,d.y));\n}');
-  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);','color+=(1.-uNight)*(vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.));');
+  skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('color+=vec3(.12,.075,.035)*pow(sun,20.)+vec3(.3,.2,.09)*pow(sun,900.);','color+=uSunStrength*vec3(.22,.135,.065)*pow(sun,16.);');
+  skyMaterial.uniforms.uLightDir=lightDirection;skyMaterial.uniforms.uSunStrength=sunStrength;
   skyMaterial.uniforms.uNight={value:0};
   skyMaterial.fragmentShader=skyMaterial.fragmentShader.replace('uniform vec3 top;',`uniform float uNight;
     float skyHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -149,6 +167,15 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       vec3 lit=uCloudTint*(.57+.42*veil+rim*.48);
       color=mix(color,lit,cloud*mix(.78,.42,uNight));
       // Continuous direction-space waves avoid seams when orbiting the camera.
+      // A diffused sun edged by clouds and a fan of soft light shafts.
+      vec2 delta=d.xz-uLightDir.xz;
+      float lateral=dot(delta,vec2(-uLightDir.z,uLightDir.x));
+      float rayAngle=atan(lateral,max(.035,uLightDir.y-d.y));
+      float beams=.5+.28*sin(17.*rayAngle+uSkyTime*.061)+.22*sin(29.*rayAngle-.08*uSkyTime);
+      float hazeLight=pow(sun,10.)*smoothstep(.01,.2,uLightDir.y-d.y);
+      color+=uSunStrength*vec3(1.,.69,.38)*(
+        (.44*pow(sun,76.)+2.6*smoothstep(.9987,.9993,sun))*(1.-.76*cloud)
+        +.22*beams*hazeLight+.15*rim*pow(sun,8.));
       float phase=uSkyTime*.046;
       float wave=.145+.032*sin(5.*d.x+2.*d.z+phase)+.022*sin(9.*d.z-3.*d.x-phase*.7);
       float h=d.y-wave;
@@ -232,5 +259,5 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   }
   update(new T.Vector3(),0);
   setSeason('spring');
-  return {update,setNight,setSeason,setTimeOfDay,setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
+  return {update,setNight,setSeason,setTimeOfDay,setLightDirection(v){lightDirection.value.copy(v);},setSunStrength(v){sunStrength.value=v;},setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
 }
