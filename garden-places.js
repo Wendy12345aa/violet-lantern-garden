@@ -61,7 +61,7 @@ export function createGardenPlaces(scene){
  }`});
  const water=mesh(lake,new T.CircleGeometry(4.35,64),waterMaterial,0,.07,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
  attachLakeReflection(water,waterUniforms,{mobile:matchMedia('(max-width:650px)').matches});
- for(let i=0;i<22;i++){const a=i*Math.PI*2/22;sphere(lake,stone,Math.cos(a)*4.4,.10,Math.sin(a)*4.4,.19+(i%3)*.05,.12,.22);}
+ for(let i=0;i<22;i++){const a=i*Math.PI*2/22;if(i===8||i===9)continue;sphere(lake,stone,Math.cos(a)*4.4,.10,Math.sin(a)*4.4,.19+(i%3)*.05,.12,.22);}
  label(lake,'月 光 湖',1.8);
  const tree=groups.get('lantern');
  const roots=mat('#928672');

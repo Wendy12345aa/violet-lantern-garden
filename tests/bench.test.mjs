@@ -21,3 +21,18 @@ for(const a of points)for(const b of points){
  const end=keepOutsideGarden({...b},a);assert(Math.hypot(current.x-end.x,current.z-end.z)<.02);routes++;
 }
 console.log(`Bench approach/exit and ${routes} garden routes passed.`);
+
+// The path from spawn must cross the creek on the bridge, in both directions.
+for(const [a,b] of [[points[2],points[0]],[points[0],points[2]]]){
+ let from=a,crossed=false;
+ for(const to of planGardenRoute(a,b)){
+  if((from.z+4)*(to.z+4)<0){
+   const x=from.x+(-4-from.z)/(to.z-from.z)*(to.x-from.x);
+   assert(Math.abs(x+4.6)<.56,'Pavilion route must use the walkable bridge deck');
+   crossed=true;
+  }
+  from=to;
+ }
+ assert(crossed);
+}
+assert(!gardenSegmentClear({x:0,z:0},{x:0,z:-7}));

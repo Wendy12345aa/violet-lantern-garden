@@ -1,3 +1,4 @@
+import {meadowScale} from './garden-plan.js';
 import * as T from './three.module.js';
 
 export const TILE_SIZE=12;
@@ -89,7 +90,8 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       const ix=x*columns+i%columns,iz=z*columns+Math.floor(i/columns),r=fieldHash(ix,iz,7),wave=Math.sin(ix*.47+Math.cos(iz*.35)*2)+Math.sin(iz*.68+ix*.24),
         s=.89+fieldHash(ix,iz,13)*.65+.21*wave;
       dummy.position.set(((i%columns)+.10+fieldHash(ix,iz,29)*.8)/columns*TILE_SIZE,-.012,((Math.floor(i/columns))+.10+fieldHash(ix,iz,47)*.8)/columns*TILE_SIZE);
-      dummy.rotation.set((r-.5)*.14,fieldHash(ix,iz,53)*Math.PI*2,(fieldHash(ix,iz,67)-.5)*.14);dummy.scale.set(.58+.62*s,s,.58+.62*s);dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
+      dummy.rotation.set((r-.5)*.14,fieldHash(ix,iz,53)*Math.PI*2,(fieldHash(ix,iz,67)-.5)*.14);const growthFactor=meadowScale(x*TILE_SIZE+dummy.position.x,z*TILE_SIZE+dummy.position.z);
+      dummy.scale.set(.58+.62*s,s,.58+.62*s).multiplyScalar(Math.max(.001,growthFactor));dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
       const color=palette[Math.floor(fieldHash(Math.floor((ix+wave+r*2)/4),Math.floor((iz+wave+r*2)/4),97)*palette.length)];tile.bloom.setXYZ(i,color.r,color.g,color.b);
     }
     tile.mesh.instanceMatrix.needsUpdate=true;tile.bloom.needsUpdate=true;generation++;
