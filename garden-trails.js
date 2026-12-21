@@ -64,7 +64,7 @@ export function createTrails(scene){
   shader.vertexShader='varying vec2 vCreek;varying vec2 vBank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCreek=uv;vBank=position.xz;');
   shader.fragmentShader='varying vec2 vCreek;varying vec2 vBank;uniform float uStreamTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float radiusToLake=distance(vBank,vec2(9.,-7.));
-   diffuseColor.a*=smoothstep(3.46,4.32,radiusToLake);
+   diffuseColor.a*=smoothstep(3.46,4.32,radiusToLake)*mix(.57,1.,smoothstep(.56,.97,abs(vCreek.y*2.-1.)));
    float flow=vCreek.x-uStreamTime*.42;
    float bank=abs(vCreek.y*2.-1.);
    float wave=sin(flow*5.+vCreek.y*12.)*.024+sin(flow*9.-vCreek.y*15.)*.012;

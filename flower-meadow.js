@@ -237,7 +237,7 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     for(const [key,night] of [['top','#050b21'],['horizon','#1d2445'],['low','#121a30']])skyMaterial.uniforms[key].value.set(on?night:periodSky[key]);
     groundMaterial.color.set(cfg.ground);if(on)groundMaterial.color.multiplyScalar(season==='winter'?.7:.65);
     material.emissive.set(on?'#15132a':'#000000');material.emissiveIntensity=on?.18:0;
-    const snow=season==='winter';motesMaterial.color.set(snow?'#f2f7ff':on?'#dfefad':season==='autumn'?'#e6b969':'#fff1cb');motesMaterial.size=snow?.065:on?.085:.035;motesMaterial.opacity=snow?.8:on?.9:.5;
+    const snow=season==='winter';motesMaterial.color.set(snow?'#f2f7ff':on?'#dfefad':season==='autumn'?'#e6b969':'#fff1cb');motesMaterial.size=snow?.065:on?.085:.035;motesMaterial.opacity=snow?.8:on?.28:.5;
   }
   function setSeason(next){
     if(!Object.hasOwn(seasons,next))return false;season=next;const cfg=seasons[season];
@@ -248,6 +248,21 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     setNight(isNight);return true;
   }
   function setTimeOfDay(value){if(!['dawn','day','sunset','night'].includes(value))return false;timeOfDay=value;setNight(value==='night');return true;}
+  // Look up nearby flower heads only when a butterfly needs a new perch.
+  function bloomNear(x,z){
+    let best=12,found=null;
+    for(const {mesh} of tiles.values()){
+      const ox=mesh.position.x,oz=mesh.position.z;
+      if(x<ox-3.5||x>ox+TILE_SIZE+3.5||z<oz-3.5||z>oz+TILE_SIZE+3.5)continue;
+      const m=mesh.instanceMatrix.array;
+      for(let k=0;k<m.length;k+=16){
+        const px=ox+m[k+12],pz=oz+m[k+14],d=(px-x)**2+(pz-z)**2;
+        if(d>=best||m[k+5]<.88||Math.hypot(px+8,pz+8)<3.3||Math.hypot(px-9,pz+7)<4.8||Math.hypot(px,pz-11)<3.2)continue;
+        best=d;found={x:px+m[k+4]*.53,y:m[k+5]*.53*growth.value,z:pz+m[k+6]*.53};
+      }
+    }
+    return found;
+  }
   function update(player,seconds,viewCenter=player){
     time.value=seconds;petXZ.value.set(player.x,player.z);const x=Math.floor(viewCenter.x/TILE_SIZE),z=Math.floor(viewCenter.z/TILE_SIZE);
     if(x!==currentX||z!==currentZ){
@@ -261,5 +276,5 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   }
   update(new T.Vector3(),0);
   setSeason('spring');
-  return {update,setNight,setSeason,setTimeOfDay,setLightDirection(v){lightDirection.value.copy(v);},setSunStrength(v){sunStrength.value=v;},setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
+  return {update,bloomNear,setNight,setSeason,setTimeOfDay,setLightDirection(v){lightDirection.value.copy(v);},setSunStrength(v){sunStrength.value=v;},setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
 }
