@@ -1,0 +1,101 @@
+/* Shared stationery for invitations, conversation and garden controls. */
+:root{
+ --plum:#503e61;--mulberry:#725b78;--paper:#fff6e7;--lilac-line:#c9accc;
+ --mint:linear-gradient(#daf6dc,#afe2cc);--honey:linear-gradient(#ffe1a7,#ffc784);
+ --paper-depth:0 3px 0 #ab899e,0 7px 20px #321e4930;
+}
+body .garden-quick label select:focus{outline:none;box-shadow:none}
+body .garden-quick label:has(select:focus-visible),
+body :is(button,summary,input,select):focus-visible{outline:3px solid #79549a;outline-offset:2px}
+body .garden-quick label select:focus-visible{outline:none}
+body .garden-quick option{background:#fff9ed;color:var(--plum)}
+body .garden-quick.yielding{opacity:0;visibility:hidden;pointer-events:none}
+body #companion-speech{z-index:7;--bubble-surface:#fff6e7ef}
+#companion-speech .speech-balloon{
+ border:2px solid #fffdf7;border-radius:26px 22px 26px 21px;
+ background:var(--bubble-surface);box-shadow:var(--paper-depth);padding:10px 16px;
+}
+#companion-speech #speech-text{color:var(--plum)!important;-webkit-text-fill-color:var(--plum)!important;text-shadow:none;font-weight:600}
+#companion-speech .speech-replies button,#chat-panel #chat-send,
+#companion-hud #goal-start,#meadow-controls #photo-open{
+ background:var(--honey);color:#60394a!important;-webkit-text-fill-color:#60394a;
+ border:2px solid #fff3d7;border-radius:22px;box-shadow:0 2px #c38e77;
+ padding:6px 13px;text-shadow:none;font:600 13px/1.4 system-ui
+}
+#companion-speech .speech-replies button+button{background:var(--mint);border-color:#e6fff0;box-shadow:0 2px #679d90}
+#companion-speech .speech-replies{gap:8px}
+#companion-hud,#hud-expand,#reward-toast,#meadow-controls{
+ background:linear-gradient(135deg,#fffaf0f7,#f8eadff5)!important;color:var(--plum)!important;
+ border:2px solid #fffcf5;box-shadow:var(--paper-depth);text-shadow:none;backdrop-filter:blur(8px)
+}
+#companion-hud{box-sizing:border-box;width:fit-content;min-width:202px;max-width:min(298px,calc(100vw - 40px));padding:10px 16px 11px;border-radius:21px 21px 21px 7px}
+#companion-hud:before{display:none}
+#companion-hud .invitation-label{font:600 12px/1.5 system-ui;color:#805880;text-shadow:none;margin:0 40px 3px 0;letter-spacing:.06em}
+.invitation-label:before,.menu-heading h2:before,#reward-toast strong:before{content:"✿";margin-right:6px;color:#b36c8c}
+#companion-hud #goal-title{padding:0;text-shadow:none;font:600 15px/1.55 system-ui;color:var(--plum)}
+#goal-title:after{content:"";display:inline-block;width:6px;height:6px;transform:translateY(-3px) rotate(45deg);border:solid #97769e;border-width:0 2px 2px 0;margin-left:10px}
+#goal-title[aria-expanded=true]:after{transform:rotate(225deg)}
+#companion-hud #hud-collapse{opacity:1;left:auto;top:5px;right:10px;font:12px system-ui;color:var(--mulberry);padding:3px 5px}
+#companion-hud #goal-detail,#companion-hud #invitation-later{color:var(--mulberry);font-size:13px;text-shadow:none}
+#companion-hud #invitation-detail{margin-top:8px;border-top:1px dashed var(--lilac-line)}
+#hud-expand{border-radius:22px;padding:9px 16px;font-weight:600}
+#hud-expand:before{content:"✿  ";color:#af6588}
+#reward-toast{border-radius:24px;padding:12px 21px;bottom:auto;top:16%;z-index:5}
+#reward-toast strong{font:600 16px/1.5 system-ui}
+#reward-toast span{color:var(--mulberry);font-size:13px}
+body #chat-panel{
+ border-radius:28px 28px 28px 10px;border:2px solid #fff9eacf;
+ background:linear-gradient(165deg,#fff5e9ed,#f5e4f14d 29%,#ecdaf23d 58%,#fff2dcde);
+ box-shadow:var(--paper-depth);color:var(--plum);backdrop-filter:blur(8px);
+}
+#chat-panel .chat-heading{border-bottom:1px dashed #906b978c}
+#chat-panel .chat-heading strong{font:700 18px system-ui;color:var(--plum)}
+#chat-panel .chat-heading strong:before{color:#ad5984}
+#chat-panel .chat-heading button,#chat-panel #chat-ideas button{
+ background:#fff8edf2;color:var(--plum);border:1px solid #fffdf7;
+ padding:5px 10px;border-radius:18px;box-shadow:0 2px #987a9a80;font-size:13px
+}
+#chat-panel #chat-log{min-height:0;scrollbar-color:#8a708e80 transparent}
+#chat-panel #chat-log p{background:#fff8ecf5;color:#4e3959;border:1px solid #fffaf1;box-shadow:0 2px 4px #58376524;font-size:14px}
+#chat-panel #chat-log .outgoing{background:#c7efd9f5;color:#254c43;border-color:#e8fff2}
+#chat-panel #chat-input{background:#fffcf6f5;color:var(--plum);border:1px solid #b69abb;padding:9px 13px}
+#chat-input::placeholder{color:#846f89}
+#chat-panel #chat-status:not(:empty){color:#573e61;font-size:12px;background:#fff9edd9;padding:4px 9px;margin-top:6px;border-radius:12px}
+#chat-panel #chat-ideas button:is(:hover,:focus-visible){background:#ede1f7;color:#4e385e;border-color:#fff}
+#chat-panel #chat-send{min-width:60px}
+#chat-panel #chat-send:disabled{background:#ede4ee;box-shadow:none}
+body #meadow-controls{
+ --garden-ink:var(--plum);--garden-muted:var(--mulberry);--garden-line:#c8afc289;
+ border-radius:29px 29px 12px 29px;padding:20px;scrollbar-color:#bf9db9 transparent
+}
+#meadow-controls .menu-heading h2{font:700 22px/1.4 system-ui;letter-spacing:.06em}
+#meadow-controls .menu-heading span,#meadow-controls .status,#meadow-controls label,
+#meadow-controls .memory-note,#meadow-controls .hint,#meadow-controls .credit,#meadow-controls a,
+#meadow-controls .garden-tools,#meadow-controls .garden-tools summary{font-size:12px;color:var(--mulberry)}
+#meadow-controls .environment-row{gap:12px;margin:14px 0 8px;padding-bottom:10px}
+#meadow-controls .environment-row label{flex:1;gap:4px;font-weight:600}
+#meadow-controls :is(.buttons,.motions){gap:9px 10px;border-top:1px dashed var(--lilac-line);margin-top:16px}
+#meadow-controls :is(.places,.motions):before{grid-column:1/-1;font:600 14px system-ui;color:var(--mulberry)}
+#meadow-controls .places:before{content:"去哪里"}
+#meadow-controls .motions:before{content:"小动作"}
+#meadow-controls :is(button,select){
+ background:#fffbf4!important;color:var(--plum)!important;text-shadow:none;
+ border:1px solid #e0cddd!important;box-shadow:0 2px #d9bdce;border-radius:17px;
+ font:600 13px/1.45 system-ui;text-align:center;padding:7px 9px;min-height:36px
+}
+#meadow-controls option{background:var(--paper);color:var(--plum)}
+#meadow-controls button[aria-pressed=true]{background:var(--mint)!important;border-color:#a2d5bf!important;color:#2b594e!important;box-shadow:0 2px #7bb5a0}
+#meadow-controls button[aria-pressed=true]:before{content:"✓ ";font-weight:700}
+#meadow-controls input[type=range]{accent-color:#9071af;min-width:0;max-width:100%}
+#meadow-controls .music-volume{min-width:0}
+#meadow-controls .garden-settings{gap:12px;color:var(--mulberry)}
+#meadow-controls #photo-open{background:var(--honey)!important}
+#meadow-controls #memory-reset{color:#9c4358!important}
+#meadow-controls button:disabled,#companion-hud button:disabled{opacity:.6}
+#meadow-controls button:enabled:hover,#companion-speech .speech-replies button:hover,#companion-hud #goal-start:enabled:hover,#chat-panel button:enabled:hover{filter:brightness(1.04);translate:0 -1px}
+@media(max-width:600px){#companion-hud{left:12px;bottom:88px}body #meadow-controls{padding:16px;bottom:83px!important;top:10px}}
+@media(max-height:500px){#chat-panel .chat-heading{padding-bottom:4px}#chat-panel #chat-ideas{padding:3px 0 5px}#chat-panel #chat-ideas button{padding:3px 7px}}
+body:has(#companion-speech:not([hidden])) header,.chat-open header{visibility:hidden!important}
+#meadow-controls button[aria-pressed=true]:after{content:none}
+#meadow-controls #reset{grid-column:1/-1}
+#chat-panel .chat-heading strong{text-shadow:0 1px 4px #fffbec}

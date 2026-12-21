@@ -109,13 +109,23 @@ const naturalPauses=createNaturalPauses();let naturalPause=null,naturalPose=null
 
 $('memory-reset').onclick=()=>{memory.clear();$('memory-note').textContent='记忆已清除';showSpeech('好，我们从今天重新认识。',{offerReplies:false});};
 let expressions,speechTimer,speechHead=null,conversationPose=null,speechPauseUntil=0,quietUntil=0;
-const speechPoint=new T.Vector3();
+const speechPoint=new T.Vector3(),shortcutBar=document.querySelector('.garden-quick');
 function positionSpeech(){
- const bubble=$('companion-speech');if(bubble.hidden)return;
+ const bubble=$('companion-speech');
+ if(bubble.hidden||!bubble.offsetWidth){shortcutBar.classList.remove('yielding');return;}
  if(speechHead){speechHead.getWorldPosition(speechPoint);speechPoint.y+=.57;}else speechPoint.copy(pet.position).add(new T.Vector3(0,2.65,0));
  speechPoint.project(camera);const x=(speechPoint.x*.5+.5)*innerWidth,y=(-speechPoint.y*.5+.5)*innerHeight;
  bubble.style.visibility=speechPoint.z< -1||speechPoint.z>1||x<0||x>innerWidth||y<0||y>innerHeight?'hidden':'visible';
- const half=bubble.offsetWidth/2+12,left=T.MathUtils.clamp(x,half,innerWidth-half);bubble.style.left=left+'px';bubble.style.top=Math.max(bubble.offsetHeight+16,y)+'px';bubble.style.setProperty('--tail-offset',T.MathUtils.clamp(x-left,-bubble.offsetWidth/2+18,bubble.offsetWidth/2-18)+'px');
+ const width=bubble.offsetWidth,height=bubble.offsetHeight,half=width/2+12;
+ const left=T.MathUtils.clamp(x,half,innerWidth-half),bottom=Math.max(height+16,y);
+ // Visibility keeps the toolbar measurable while it yields to the speech bubble.
+ const bar=shortcutBar.getBoundingClientRect();
+ const overlap=bottom-height<bar.bottom+10&&bottom>bar.top-10&&left+width/2>bar.left-10&&left-width/2<bar.right+10;
+ const focused=shortcutBar.matches(':focus-within');
+ shortcutBar.classList.toggle('yielding',overlap&&bubble.style.visibility==='visible'&&!focused);
+ bubble.style.left=left+'px';
+ bubble.style.top=(overlap&&focused?bar.bottom+height+12:bottom)+'px';
+ bubble.style.setProperty('--tail-offset',T.MathUtils.clamp(x-left,-width/2+18,width/2-18)+'px');
 }
 function showSpeech(line,{offerReplies=true,pause=true}={}){
  if(document.hidden||photoMode||selectedModel!=='rigged')return;
