@@ -16,6 +16,10 @@ function wingGeometry(bird){
  }
  if(bird){
   patch([[0,-.08],[.16,-.14],[.42,-.04],[.27,.012],[.32,.04],[.17,.06],[0,.072]],'#423850');
+  for(let j=0;j<4;j++){
+   const x=.23+.037*j;
+   patch([[x,-.059],[x+.036,-.053],[x+.073,.047-.012*j],[x+.02,.019]],j%2?'#54455c':'#615468',.001);
+  }
   patch([[0,-.07],[.16,-.13],[.25,-.078],[.13,-.033],[0,.04]],'#a79bb2',.002);
  }else{
   const front=[[0,0],[.07,-.098],[.13,-.113],[.155,-.087],[.137,-.033],[.094,.009]];
@@ -23,6 +27,10 @@ function wingGeometry(bird){
   for(const points of [front,rear]){
    patch(points,'#684365');
    for(const side of [-1,1])patch(points.map(([x,z])=>[x*.88,z*.87]),'#fffdf9',side*.001);
+  }
+  for(let j=0;j<4;j++){
+   const x=.053+.023*j,z=-.071+.006*j;
+   for(const side of [-1,1])patch([[.007,0],[x,z],[x+.005,z]],'#a06478',side*.0016);
   }
   patch([[.082,-.058],[.1,-.074],[.114,-.06],[.1,-.045]],'#fff9dc',.002);
   patch([[0,-.064],[.012,-.036],[.005,.08],[0,.085]],'#513444',.003);
@@ -119,7 +127,10 @@ export function createWildlife(scene,flowers,mobile=false){
  }
  const fishCount=mobile?8:14;
  const fish=batch(new T.SphereGeometry(1,10,6),fishCount,new T.MeshBasicMaterial());
- const tails=batch(new T.ConeGeometry(1,1,5).rotateX(PI/2),fishCount,fish.material);
+ const fork=new T.BufferGeometry();
+ fork.setAttribute('position',new T.Float32BufferAttribute([0,0,.55,-1,0,-.58,0,.12,-.19,1,0,-.58],3));
+ fork.setIndex([0,2,1,0,3,2,1,2,0,2,3,0]);
+ const tails=batch(fork,fishCount,fish.material);
  for(let i=0;i<fishCount;i++){
   const tint=new T.Color([0xfdb051,0xe55b32,0x345062,0xffedd2][i%4]);
   fish.setColorAt(i,tint);tails.setColorAt(i,tint);

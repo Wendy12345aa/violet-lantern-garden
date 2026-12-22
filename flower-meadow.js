@@ -19,8 +19,8 @@ function flowerGeometry(){
     tri(base,left,right,green);tri(right,left,tip,leaf);
   }
   for(let i=0;i<7;i++){
-    const angle=i*Math.PI*2/7,shape=[[.025,-.018],[.075,-.047],[.135,-.039],[.16,0],[.135,.039],[.075,.047],[.025,.018]],center=[Math.cos(angle)*.083,.517,Math.sin(angle)*.083];
-    const ring=shape.map(([r,w])=>[Math.cos(angle)*r-Math.sin(angle)*w,.50+(.044+.012*Math.sin(angle*3.))*(r/.16)**2+Math.abs(w)*.21,Math.sin(angle)*r+Math.cos(angle)*w]);
+    const angle=i*Math.PI*2/7+.042*Math.sin(4*i),shape=[[.025,-.018],[.075,-.047],[.141,-.037],[.154,-.013],[.148,0],[.154,.013],[.141,.037],[.075,.047],[.025,.018]],center=[Math.cos(angle)*.083,.517,Math.sin(angle)*.083];
+    const ring=shape.map(([r,w])=>[Math.cos(angle)*r-Math.sin(angle)*w,.50+(.054+.019*Math.sin(angle*3.))*(r/.16)**2+Math.abs(w)*.33,Math.sin(angle)*r+Math.cos(angle)*w]);
     for(let k=0;k<ring.length;k++)tri(center,ring[k],ring[(k+1)%ring.length],white,1);
   }
   for(let i=0;i<10;i++){const a=i*Math.PI/5,b=(i+1)*Math.PI/5;tri([0,.543,0],[Math.cos(a)*.027,.514,Math.sin(a)*.027],[Math.cos(b)*.027,.514,Math.sin(b)*.027],gold);}

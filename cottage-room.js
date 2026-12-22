@@ -1,3 +1,4 @@
+import {bevel,vase,grain,spindle} from './craft.js';
 import * as T from './three.module.js';
 
 // Leave a skirt's clearance from furnishings along the three walls.
@@ -10,9 +11,9 @@ export function createRoom(){
  const scene=new T.Scene();
  scene.background=new T.Color('#382433');
  const wood='#673339',red='#984635',gold='#daa75f',paper='#ffe0b0',ink='#393049';
- const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,16,12),mats=new Map();
+ const woodMap=grain(),cube=bevel(.032),ball=new T.SphereGeometry(1,16,12),mats=new Map();
  function piece(group,geo,c,x,y,z,a,b,d){
-  if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.85}));
+  if(!mats.has(c))mats.set(c,new T.MeshStandardMaterial({color:c,roughness:.85,map:[wood,red,'#b6714b','#b97954','#c4845a'].includes(c)?woodMap:null}));
   const m=new T.Mesh(geo,mats.get(c));m.position.set(x,y,z);m.scale.set(a,b,d);group.add(m);return m;
  }
  const box=(g,...a)=>piece(g,cube,...a);
@@ -67,13 +68,20 @@ export function createRoom(){
  const disk=new T.Mesh(new T.CircleGeometry(1.24,64),new T.MeshBasicMaterial({map:painting}));
  rear.add(disk);disk.position.set(0,2.22,.2);
  for(const r of [1.26,1.34])piece(rear,hoop,r>1.3?wood:gold,0,2.22,.23,r,r,1);
+ const rib=new T.TorusGeometry(1,.031,6,28).rotateX(Math.PI/2);
  function lantern(g,x,y,z){
   box(g,gold,x,y+.64,z,.025,.92,.025);
   const lamp=bead(g,'#ffaf5f',x,y,z,.24,.365,.24);lamp.material.emissive.set('#ff6924');
   for(const sign of [-1,1])box(g,wood,x,y+sign*.32,z,.26,.075,.26);
-  box(g,red,x,y-.52,z,.045,.34,.045);
+  for(let i=-4;i<=4;i++){
+   const r=.243*Math.sqrt(1-(i*.072/.365)**2);
+   piece(g,rib,red,x,y+.072*i,z,r,.18,r);
+  }
+  bead(g,gold,x,y-.415,z,.046,.061,.046);
+  for(let i=-2;i<=2;i++)box(g,red,x+i*.014,y-.57,z,.011,.24-.014*Math.abs(i),.026);
  }
  for(const side of [-1,1]){
+  const vessel=vase();
   lantern(rear,side*1.69,2.72,.72);
   const x=side*2.78;
   for(const h of [.18,.86,1.54,2.22,2.9])box(rear,wood,x,h,.46,1.53,.085,.73);
@@ -83,15 +91,34 @@ export function createRoom(){
    for(let i=0;i<5;i++){
     const h=.34+.044*((i*7+row)%6),bx=x-.52+i*.13;
     box(rear,[ink,red,'#476263',wood][(row+i)%4],bx,y+h/2,.5,.119,h,.47);
+    for(const t of [.09,.93])box(rear,gold,bx,y+t*h,.739,.106,.014,.01);
     box(rear,paper,bx,y+h*.7,.74,.065,.15,.012);
    }
-   for(let i=0;i<3;i++)box(rear,i===1?paper:ink,x+.34,y+.045+i*.095,.5,.48,.089,.46);
+   if((row+side+1)%2){
+    piece(rear,vessel,'#6eaba1',x+.34,y-.019,.52,.179,.47,.179);
+    piece(rear,rib,gold,x+.34,y+.434,.52,.088,.25,.088);
+   }else for(let i=0;i<3;i++){
+    box(rear,ink,x+.34,y+.045+i*.095,.5,.48,.089,.46);
+    box(rear,paper,x+.34,y+.045+i*.095,.51,.469,.066,.46);
+   }
   }
  }
  box(rear,red,0,.74,.72,3.4,.14,.84);
- for(const x of [-1.44,1.44])box(rear,wood,x,.36,.71,.19,.74,.62);
+ const leg=spindle();
+ for(const x of [-1.44,1.44])for(const z of [.46,.985])piece(rear,leg,wood,x,0,z,.12,.69,.12);
+ box(rear,wood,0,.605,.999,3.04,.146,.085);
+ box(rear,gold,0,.653,1.045,2.82,.018,.012);
+ for(const x of [-1,0,1])box(rear,gold,x,.581,1.046,.07,.07,.012).rotation.z=.785;
  for(let i=0;i<3;i++)box(rear,i===1?paper:ink,.93,.85+i*.08,.74,.68,.074,.49).rotation.y=i*.13;
- bead(rear,'#328580',-1.08,1.04,.72,.19,.27,.19);
+ piece(rear,vase(),'#328580',-1.08,.81,.72,.204,.51,.204);
+ for(const [y,r] of [[.85,.128],[1.006,.207],[1.312,.105]])piece(rear,rib,gold,-1.08,y,.72,r,.24,r);
+ // An open stitched folio on the writing desk.
+ for(const side of [-1,1]){
+  const leaf=new T.Group();leaf.position.set(0,.851,.83);leaf.rotation.z=side*.11;rear.add(leaf);
+  box(leaf,ink,.192*side,-.024,0,.39,.026,.48);
+  box(leaf,paper,.19*side,0,0,.371,.045,.462);
+  for(let j=0;j<6;j++)box(leaf,wood,side*(.065+j*.047),.024,-.032+.015*(j%3),.008,.003,.31-.02*(j%4));
+ }
  for(let i=-2;i<=2;i++){
   const stem=new T.Group();rear.add(stem);stem.position.set(-1.08,1.24,.72);stem.rotation.z=i*.31;
   const h=.57+Math.cos(i*4)*.12;box(stem,wood,0,h/2,0,.017,h,.018);
@@ -101,6 +128,8 @@ export function createRoom(){
  scene.add(new T.HemisphereLight('#fff0de','#d3a8b9',1.78));
  const sun=new T.DirectionalLight('#ffedd7',1.65);sun.position.set(3,6,4);scene.add(sun);
  const glow=new T.PointLight('#ff984a',5.8,6);glow.position.set(0,2.6,-1.76);scene.add(glow);
+ for(const s of [-1,1])for(let i=0;i<34;i++)
+  box(scene,i%2?gold:'#e7bb89',s*2.445,.006,-1.445+i*.096,.094,.009,.043);
  // Batch repeated furniture by wall, keeping cutaway visibility independent.
  for(const parent of [scene,...walls]){
   const sets=new Map();

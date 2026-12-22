@@ -1,3 +1,4 @@
+import {bevel,grain} from './craft.js';
 import * as T from './three.module.js';
 import {bridge,deckHeight,stream,trails} from './garden-plan.js?rev=home';
 
@@ -7,8 +8,9 @@ export function createTrails(scene){
  let seed=872;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const batches=new Map(),dummy=new T.Object3D(),clock={value:0};
- const stone=new T.DodecahedronGeometry(1,0),leaf=new T.IcosahedronGeometry(1,0);
- const slab=new T.CylinderGeometry(.94,1,.085,8),box=new T.BoxGeometry(),post=new T.CylinderGeometry(.055,.067,1,8);
+ const stone=new T.DodecahedronGeometry(1,1),leaf=new T.IcosahedronGeometry(1,0);
+ const slab=new T.CylinderGeometry(.93,1,.085,10),box=bevel(),post=new T.CylinderGeometry(.055,.067,1,8);
+ const cap=new T.SphereGeometry(1,10,7),pin=new T.CylinderGeometry(.018,.02,.008,8);
  const shrubColors=['#688b58','#8da568','#bb7142','#899fa2'];
  function add(key,geo,col,x,y,z,w,h,d,yaw=0,pitch=0,roll=0){
   dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(pitch,yaw,roll,'YXZ');dummy.updateMatrix();
@@ -82,6 +84,7 @@ export function createTrails(scene){
  for(let i=0;i<17;i++){
   const z=bz+half*((i+.5)*2/17-1),pitch=Math.atan(.44*(z-bz)/(half*half));
   add('timber',box,['#ae704b','#ba8156','#ab714e'][i%3],bx,height(z)-.047,z,2.38,.095,.184,0,pitch);
+  for(const side of [-1,1])add('pins',pin,'#684035',bx+side*.921,height(z)+.004,z,1,1,1,0,pitch);
   for(const side of [-1,1])add('timber',box,'#794339',bx+side*1.07,height(z)-.14,z,.16,.17,.202,0,pitch);
  }
  for(const side of [-1,1]){
@@ -90,9 +93,12 @@ export function createTrails(scene){
    const z=bz-half+i*.8,y=height(z);
    add('posts',post,'#754035',x,y+.245,z,1.38,.91,1.38);
    add('trim',box,'#daa456',x,y+.68,z,.164,.075,.164,.06);
-   if(i===0||i===4)add('trim',box,'#fdce7b',x,y+.77,z,.103,.12,.103,Math.PI/4);
+   add('finial',cap,'#ffd381',x,y+.755,z,.083,.083,.083);
+   add('trim',box,'#d89e52',x,y+.105,z,.165,.035,.165);
+   add('trim',box,'#a6513b',x,y+.621,z,.19,.061,.19);
    if(i===4)continue;
    const delta=height(z+.8)-y;
+   for(let j=1;j<=3;j++)add('timber',box,'#773a37',x,y+.42+delta*j/4,z+.2*j,.045,.292,.045);
    for(const rail of [.27,.56])add('timber',box,rail>.4?'#a45841':'#8e4939',x,y+delta/2+rail,z+.4,.103,.082,Math.hypot(.8,delta),0,-Math.atan2(delta,.8));
   }
  }
@@ -105,20 +111,25 @@ export function createTrails(scene){
     const angle=k*2.4,t=Math.sqrt(k/12);
     const px=cx+Math.sin(angle)*t*size*.86,pz=cz+Math.cos(angle)*t*size*.86,py=size*(.91-.68*t*t);
     add('shrubs',leaf,new T.Color().setScalar(.64+random()*.42+.2*(1-t)),px,py,pz,size*.53,size*.48,size*.59,angle);
+    for(let l=0;l<3;l++){
+     const a=angle+l*2.094;
+     add('sprigs',leaf,'#ffffff',px+Math.cos(a)*size*.17,py+size*.39,pz+Math.sin(a)*size*.17,size*.23,size*.063,size*.105,-a,0,.45);
+    }
     if(k%4===0)add('buds',leaf,k===0?'#fff0dd':'#f0afbf',px,py+size*.43,pz,.065,.05,.065,angle);
    }
   }
   pebble(x+r,z-.2,.19+random()*.16);
  }
- const parts={};
+ const timberMap=grain(),parts={};
  for(const [key,{geo,items}] of batches){
-  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.84}),items.length);
+  const mesh=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.84,map:key==='timber'?timberMap:null}),items.length);
   items.forEach(([matrix,color],i)=>{mesh.setMatrixAt(i,matrix);mesh.setColorAt(i,color);});
   mesh.name=key;mesh.castShadow=key!=='slabs';mesh.receiveShadow=true;root.add(mesh);parts[key]=mesh;
  }
  function setSeason(season){
   const i=['spring','summer','autumn','winter'].indexOf(season);
   parts.shrubs.material.color.set(shrubColors[i]);
+  parts.sprigs.material.color.set(shrubColors[i]).multiplyScalar(1.28);
   parts.buds.visible=season!=='autumn';
   parts.buds.material.color.set(['#ffffff','#ffe899','#ffb652','#d7e9ff'][i]);
   parts.slabs.material.color.set(season==='winter'?'#dae3ff':'#ffffff');

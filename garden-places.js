@@ -1,3 +1,4 @@
+import {pavilionTrim,lakeside,treeTrim} from './landmark-detail.js';
 import {homeStops} from './home-plan.js';
 import * as T from './three.module.js';
 import {attachLakeReflection} from './lake-reflection.js';
@@ -35,14 +36,14 @@ export function createGardenPlaces(scene){
  for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*2.05,z=Math.sin(a)*2.05;const post=cyl(pavilion,.065,2.65,wood.clone(),x,1.4,z);post.material.transparent=true;posts.push(post);sphere(pavilion,trim,x,2.75,z,.13);}
  const roofPositions=[],roofColors=[],roofPalette=['#5e5369','#685b72','#74627c','#584e65'].map(c=>new T.Color(c));
  function roofPoint(t,a){const local=((a+Math.PI/6)%(Math.PI/3)+Math.PI/3)%(Math.PI/3)-Math.PI/6,r=t*3.15*Math.cos(Math.PI/6)/Math.cos(local),y=3.82-1.68*t+.96*t*t+.10*Math.pow(Math.abs(Math.sin(a*3)),8)*t*t;return [Math.cos(a)*r,y,Math.sin(a)*r];}
- // Individually separated curved tile courses keep readable depth at the eaves.
- for(let row=0;row<20;row++)for(let col=0;col<72;col++){const t0=Math.max(.012,row/20+.002),t1=(row+1)/20-.002,a0=col/72*Math.PI*2+.002,a1=(col+1)/72*Math.PI*2-.002,c=roofPalette[(row+col*3)%roofPalette.length],q=[roofPoint(t0,a0),roofPoint(t1,a0),roofPoint(t1,a1),roofPoint(t0,a1)];for(const tri of [[0,1,2],[0,2,3]])for(const k of tri){roofPositions.push(...q[k]);roofColors.push(c.r,c.g,c.b);}}
+ // Continuous courses share edges so the sky cannot shine through the roof.
+ for(let row=0;row<20;row++)for(let col=0;col<72;col++){const t0=row/20,t1=(row+1)/20,a0=col/72*Math.PI*2,a1=(col+1)/72*Math.PI*2,c=roofPalette[(row+col*3)%roofPalette.length],q=[roofPoint(t0,a0),roofPoint(t1,a0),roofPoint(t1,a1),roofPoint(t0,a1)];for(const tri of [[0,1,2],[0,2,3]])for(const k of tri){roofPositions.push(...q[k]);roofColors.push(c.r,c.g,c.b);}}
  const roofGeometry=new T.BufferGeometry();roofGeometry.setAttribute('position',new T.Float32BufferAttribute(roofPositions,3));roofGeometry.setAttribute('color',new T.Float32BufferAttribute(roofColors,3));roofGeometry.computeVertexNormals();mesh(pavilion,roofGeometry,mat('#ffffff',{vertexColors:true,side:T.DoubleSide,roughness:.93}));
  cyl(pavilion,2.68,.10,wood,0,2.81,0,2.68,6);
  for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3;branch(pavilion,[Math.cos(a)*2.05,2.64,Math.sin(a)*2.05],[Math.cos(b)*2.05,2.64,Math.sin(b)*2.05],.10,wood);const points=[0,.22,.48,.72,1].map(t=>new T.Vector3(...roofPoint(t,a+Math.PI/6)).add(new T.Vector3(0,.035,0)));mesh(pavilion,new T.TubeGeometry(new T.CatmullRomCurve3(points),24,.024,5,false),trim);for(const y of [.18,2.53])cyl(pavilion,.10,.09,trim,Math.cos(a)*2.05,y,Math.sin(a)*2.05);branch(pavilion,[Math.cos(a)*2.05,2.25,Math.sin(a)*2.05],[Math.cos(a)*2.5,2.78,Math.sin(a)*2.5],.055,wood);}
  sphere(pavilion,trim,0,3.88,0,.12,.20,.12);
  // An open front and low bench leave room for the long skirt.
- mesh(pavilion,new T.BoxGeometry(2.1,.12,.66),wood,0,.71,.15);for(const x of [-.85,.85])mesh(pavilion,new T.BoxGeometry(.12,.61,.48),wood,x,.365,.15);
+ pavilionTrim(pavilion);
  const floral=new T.InstancedMesh(new T.SphereGeometry(1,6,4),bloom,48*8*5),floralDummy=new T.Object3D();let petalId=0;
  for(let i=0;i<48;i++){const a=i*2.399,r=2.22+(i%3)*.10,x=Math.cos(a)*r,z=Math.sin(a)*r,h=.42+(i%5)*.10;branch(pavilion,[x,2.73,z],[x,2.73-h,z],.006,wood);for(let k=0;k<8;k++){const y=2.7-k*h/8,rad=.06*(1-k/10),turn=k*2.4;for(let petal=0;petal<5;petal++){const angle=petal*Math.PI*2/5+turn;floralDummy.position.set(x+Math.cos(angle)*rad,y+Math.sin(angle)*.012,z+Math.sin(angle)*rad);floralDummy.rotation.set(.4,angle,angle*.3);floralDummy.scale.set(.035*(1-k/12),.06*(1-k/12),.018);floralDummy.updateMatrix();floral.setMatrixAt(petalId,floralDummy.matrix);floral.setColorAt(petalId,new T.Color(k%3===0?'#d5bde9':k%3===1?'#ab8ac9':'#c5a4de'));petalId++;}}}
  floral.castShadow=true;pavilion.add(floral);
@@ -74,7 +75,7 @@ export function createGardenPlaces(scene){
  }`});
  const water=mesh(lake,new T.CircleGeometry(4.35,64),waterMaterial,0,.07,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
  attachLakeReflection(water,waterUniforms,{mobile:matchMedia('(max-width:650px)').matches});
- for(let i=0;i<22;i++){const a=i*Math.PI*2/22;if(i===8||i===9)continue;sphere(lake,stone,Math.cos(a)*4.4,.10,Math.sin(a)*4.4,.19+(i%3)*.05,.12,.22);}
+ const lilies=lakeside(lake);
  label(lake,'月 光 湖',1.8);
  const tree=groups.get('lantern');
  const roots=mat('#928672');
@@ -86,13 +87,21 @@ export function createGardenPlaces(scene){
    diffuseColor.rgb*=mix(vec3(.35,.31,.4),vec3(1.),shade);
   `);
  };
- cyl(tree,2.7,.08,roots,0,.01,0,2.7,32);
+ const earth=cyl(tree,2.7,.059,roots,0,-.003,0,2.7,64);
+ const soil=earth.geometry.attributes.position;
+ for(let i=0;i<soil.count;i++){
+  const x=soil.getX(i),z=soil.getZ(i),a=Math.atan2(z,x);
+  const f=.954+.044*Math.sin(5*a)+.032*Math.sin(11*a);
+  soil.setXYZ(i,x*f,soil.getY(i),z*f);
+ }
+ soil.needsUpdate=true;
  const bark=wood.clone();bark.color.set('#725b48');bark.roughness=1;bark.bumpScale=.045;
  function curvedBranch(points,r){const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),geo=new T.TubeGeometry(curve,14,r,7,false),pos=geo.attributes.position;for(let i=0;i<=14;i++){const center=curve.getPointAt(i/14),factor=1-i/14*.72;for(let k=0;k<=7;k++){const v=new T.Vector3().fromBufferAttribute(pos,i*8+k).sub(center).multiplyScalar(factor).add(center);pos.setXYZ(i*8+k,v.x,v.y,v.z);}}pos.needsUpdate=true;geo.computeVertexNormals();return mesh(tree,geo,bark);}
  curvedBranch([[0,0,0],[-.08,.8,.05],[.11,1.55,-.06],[.02,2.25,.03],[.16,3.05,0]],.17);
  const anchors=[],crown=[];for(let i=0;i<9;i++){const a=i*2.399,r=1.0+(i%3)*.28,x=Math.cos(a)*r,z=Math.sin(a)*r,h=2.65+(i%4)*.19;anchors.push([x,h,z]);curvedBranch([[.07,1.25+(i%3)*.25,0],[x*.35,2.1,z*.38],[x*.75,h-.15,z*.75],[x,h,z]],.055);for(let j=0;j<3;j++){const A=a+j*.8,X=x+Math.cos(A)*.55,Z=z+Math.sin(A)*.55;curvedBranch([[x*.75,h-.15,z*.75],[x,h,z],[X,h+.32+(j%2)*.2,Z]],.019);crown.push([X,h+.35,Z]);}}
- const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.055,.07,0,0,.18,0,0,0,0,0,.18,0,-.055,.07,0,0,0,0,0,.09,.012,.055,.07,0,0,0,0,-.055,.07,0,0,.09,.012],3));leafGeo.computeVertexNormals();leaf.side=T.DoubleSide;
- const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const c=crown[i%crown.length],seed=Math.sin(i*127.1+3)*43758.5453,f=seed-Math.floor(seed),a=i*2.399,r=Math.sqrt(f)*.6;leafDummy.position.set(c[0]+Math.cos(a)*r,c[1]+Math.sin(i*2.7)*.44,c[2]+Math.sin(a)*r);leafDummy.rotation.set(Math.sin(i)*1.2,a,Math.cos(i*1.3)*1.1);leafDummy.scale.setScalar(.60+f*.65);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);}foliage.castShadow=true;foliage.receiveShadow=true;tree.add(foliage);
+ const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.047,.076,0,0,.106,.027,0,.106,.027,.047,.076,0,0,.197,-.01,0,0,0,0,.106,.027,-.047,.076,0,0,.106,.027,0,.197,-.01,-.047,.076,0],3));leafGeo.computeVertexNormals();leaf.side=T.DoubleSide;
+ const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const c=crown[i%crown.length],seed=Math.sin(i*127.1+3)*43758.5453,f=seed-Math.floor(seed),a=i*2.399,r=Math.sqrt(f)*.52;leafDummy.position.set(c[0]+Math.cos(a)*r,c[1]+Math.sin(i*2.7)*.34,c[2]+Math.sin(a)*r);leafDummy.rotation.set(Math.sin(i)*1.2,a,Math.cos(i*1.3)*1.1);leafDummy.scale.setScalar(.60+f*.65);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);}foliage.castShadow=true;foliage.receiveShadow=true;tree.add(foliage);
+ treeTrim(tree,anchors);
  const lanterns=[];for(let i=0;i<8;i++){const [x,h,z]=anchors[i],y=h-.79-(i%3)*.13;
   branch(tree,[x,h+.008,z],[x,y+.18,z],.012,trim);
   sphere(tree,trim,x,h,z,.032,.035,.032);
@@ -110,7 +119,7 @@ export function createGardenPlaces(scene){
  }
  const treeLight=new T.PointLight('#f5c78c',0,8,2);treeLight.position.set(0,2,0);tree.add(treeLight);label(tree,'灯 笼 树',4.15);
  let night=false,season='spring',lanternUntil=-1;
- function environment(on,nextSeason,period='day'){night=on;season=nextSeason;leaf.color.set({spring:'#8d9e7c',summer:'#527b62',autumn:'#b1834b',winter:'#b5c5d5'}[season]);foliage.count=season==='winter'?180:2160;bloom.color.set(season==='winter'?'#9eacd0':season==='autumn'?'#c0a579':'#b299d7');waterUniforms.uNight.value=on?1:0;waterUniforms.uWinter.value=season==='winter'?1:0;
+ function environment(on,nextSeason,period='day'){night=on;season=nextSeason;lilies.visible=season!=="winter";leaf.color.set({spring:'#8d9e7c',summer:'#527b62',autumn:'#b1834b',winter:'#b5c5d5'}[season]);foliage.count=season==='winter'?180:2160;bloom.color.set(season==='winter'?'#9eacd0':season==='autumn'?'#c0a579':'#b299d7');waterUniforms.uNight.value=on?1:0;waterUniforms.uWinter.value=season==='winter'?1:0;
    const colors=on?['#142725','#3a4e48','#596875']:period==='dawn'?['#46564f','#7d877a','#c5b8bf']:period==='sunset'?['#4d5145','#8a8771','#c9ac94']:['#344f48','#778675','#b8c5c4'];
    for(const [i,key] of ['uDeep','uShallow','uSky'].entries())waterUniforms[key].value.set(colors[i]);
  }
