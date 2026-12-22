@@ -1,6 +1,6 @@
 const key='violet-life-log-v1';
 const periods={dawn:'清晨',day:'白昼',sunset:'晚霞',night:'夜晚'};
-const actions={
+const actions={room:'走进听风居',
  walk:'沿着花径散步',flowers:'停下来欣赏花丛',sleeve:'整理了衣袖',view:'停下来眺望远山',
  pavilion:'在紫藤亭坐下歇脚',lake:'在月光湖边看水波',lantern:'点亮了树上的灯笼',
  cottage:'点亮了听风居的窗灯',tea:'在小院捧起一杯热茶',swing:'坐上花枝秋千',courtyard:'在庭院里赏花'
