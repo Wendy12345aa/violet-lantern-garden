@@ -2,7 +2,7 @@ import {createRoom,roomBounds} from './cottage-room.js';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
 import {shadeViolet} from './violet-shading.js';
-import {steering,nearbyPlace,touchControls} from './exploration.js';
+import {steering,nearbyPlace,touchControls} from './exploration.js?rev=near';
 import {createDailyLife} from './daily-life.js?rev=room';
 import {createHome} from './garden-home.js';
 import {createWildlife} from './wildlife.js?rev=home';
@@ -408,7 +408,14 @@ function updateVisit(dt,moving){
   visit.logged=true;
  }
  const nearby=inside?null:nearbyPlace(GARDEN_PLACES,pet.position),active=visit?.stage==='interact';
- $('interact').hidden=!inside&&!nearby&&!active;$('interact').disabled=!rigReady||selectedModel!=='rigged'||!inside&&!nearby&&!active;$('interact').textContent=(finePointer.matches?'F · ':'')+(inside?'返回庭院':active?'结束互动':nearby?.id==='cottage'?'进入听风居':nearby?nearby.verb:'靠近景点互动');
+ const prompt=$('interact'),label=$('interact-label');
+ const available=rigReady&&selectedModel==='rigged'&&(inside||active||!!nearby);
+ prompt.disabled=!available;
+ prompt.hidden=!available||chat.open||photoMode||$('journal').open||!controlsPanel.hidden;
+ if(available){
+  const verb=inside?'返回庭院':active?'结束互动':nearby.id==='cottage'?'进入听风居':nearby.verb;
+  if(label.textContent!==verb)label.textContent=verb;
+ }
  if(!visit)$('place-hint').textContent=inside?'听风居':nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
  landscape.update(t);garden.update(t);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';$('goal-start').disabled=!rigReady||selectedModel!=='rigged';
@@ -429,7 +436,35 @@ document.addEventListener('keydown',event=>{if(photoMode&&event.key==='Escape'){
 const canvas=renderer.domElement;
 let drive=0,runPull=0;
 const heading=new T.Vector3();
-const finePointer=matchMedia('(pointer:fine)');
+const promptAnchor=new T.Vector3();
+function positionPrompt(){
+ const button=$('interact');
+ if(button.hidden)return;
+ const p=promptAnchor.copy(pet.position);
+ p.y+=1.18-restAmount*.35;
+ const range=p.distanceTo(camera.position);
+ p.project(camera);
+ const x=(p.x+1)*innerWidth/2,y=(1-p.y)*innerHeight/2;
+ if(p.z< -1||p.z>1||x<0||x>innerWidth){
+  button.style.visibility='hidden';return;
+ }
+ button.style.visibility='visible';
+ const w=button.offsetWidth,h=button.offsetHeight;
+ const gap=T.MathUtils.clamp(.26*innerHeight*camera.projectionMatrix.elements[5]/range,54,145);
+ const left=x+gap+w>innerWidth-10&&x-gap-w>=10;
+ const px=T.MathUtils.clamp(left?x-gap-w:x+gap,10,innerWidth-w-10);
+ let py=y-h/2;
+ for(const id of ['companion-speech','reward-toast','companion-hud']){
+  const el=$(id);
+  if(!el||el.hidden||!el.offsetWidth||el.style.visibility==='hidden')continue;
+  const r=el.getBoundingClientRect();
+  if(px<r.right+6&&px+w>r.left-6&&py<r.bottom+8&&py+h>r.top-8)
+   py=id==='companion-hud'?r.top-h-10:r.bottom+10;
+ }
+ button.style.left=Math.round(px)+'px';
+ button.style.top=Math.round(T.MathUtils.clamp(py,64,Math.max(64,innerHeight-h-79)))+'px';
+ button.classList.toggle('on-left',left);
+}
 const input=touchControls(canvas,$('walk-stick'),(dx,dy)=>{
  angle-=dx*.007;elevation=T.MathUtils.clamp(elevation+dy*.004,.08,1.2);
 },change=>{distance=T.MathUtils.clamp(distance+change,2.8,18);},e=>{
@@ -536,6 +571,6 @@ const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,po
 if(follow&&!portrait&&drive&&!blocked)desiredCenter.addScaledVector(heading,drive*.32);
 center.lerp(desiredCenter,1-Math.exp(-dt*(drive?7:4)));
 runPull=T.MathUtils.damp(runPull,moving&&isRunning&&follow&&!portrait&&!reduceMotion.matches ? .10 : 0,3,dt);
-const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
+const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();

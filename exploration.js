@@ -4,7 +4,7 @@ export function steering(x,z,yaw){
  return {x:(x*Math.cos(yaw)+z*Math.sin(yaw))*scale,z:(z*Math.cos(yaw)-x*Math.sin(yaw))*scale};
 }
 export function nearbyPlace(places,point){
- let best=null,d=1.65;
+ let best=null,d=2.6;
  for(const p of places){
   const r=Math.hypot(point.x-p.dock[0],point.z-p.dock[2]);
   if(r<d){best=p;d=r;}
