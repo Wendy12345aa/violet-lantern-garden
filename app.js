@@ -8,7 +8,7 @@ import {createTrails} from './garden-trails.js?rev=home';
 import {deckHeight} from './garden-plan.js?rev=home';
 import {createLightCycle} from './light-cycle.js';
 import {mountChat} from './garden-chat.js?rev=chatideas';
-import {addVioletJewelry} from './violet-jewelry.js?rev=roundjaw';
+import {addVioletJewelry} from './violet-jewelry.js?rev=lens';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
 import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';

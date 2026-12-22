@@ -1,3 +1,4 @@
+import {cleanEyeLookup} from './face-repair.js';
 import * as T from './three.module.js';
 
 // Positions are in Violet Blossom's original mesh bind space.
@@ -8,14 +9,29 @@ export function addVioletJewelry(model){
  const index=skin.skeleton.bones.findIndex(b=>/Head$/.test(b.name));
  if(index<0)return;
  // Tint only the light skin texels, before scene lighting and tone mapping.
+ const cleanEye=cleanEyeLookup(skin.geometry);
  const expression={value:new T.Vector4()};
  const mat=skin.material,previous=mat.onBeforeCompile;
  mat.onBeforeCompile=shader=>{
   previous.call(mat,shader);
   shader.vertexShader='varying vec3 vPortrait;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPortrait=position;');
+  shader.uniforms.cleanEye={value:cleanEye};
   shader.uniforms.violetExpression=expression;
-  shader.fragmentShader='uniform vec4 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.fragmentShader='uniform sampler2D cleanEye; uniform vec4 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 face=vec3(abs(vPortrait.x),vPortrait.y,vPortrait.z);
+   float repair=0.;
+   if(vPortrait.x<0. && face.z>.092 && face.x<.17 && face.y>1.36 && face.y<1.54){
+    vec2 delta=face.xy-vec2(.081,1.452);
+    float cover=1.-smoothstep(.071,.081,length(delta*vec2(.95,1.)));
+    vec4 patchUV=texture2D(cleanEye,(face.xy-vec2(0.,1.36))/.18);
+    float fringe=1.486+.024*smoothstep(.055,.12,face.x)+.014*(1.-smoothstep(.025,.065,face.x));
+    float hairline=smoothstep(fringe-.004,fringe+.003,face.y);
+    vec3 strand=vec3(.032,.014,.019)*(.85+.15*sin(face.x*480.+face.y*180.));
+    float rim=hairline*(1.-smoothstep(.082,.092,length(delta)))*(1.-smoothstep(1.521,1.539,face.y))*smoothstep(.018,.041,face.x);
+    diffuseColor.rgb=mix(diffuseColor.rgb,strand,rim);
+    repair=cover*patchUV.a*(1.-hairline);
+    diffuseColor.rgb=mix(diffuseColor.rgb,textureLod(map,patchUV.xy,0.).rgb,repair);
+   }
    float skinMask=smoothstep(.075,.14,face.z)*smoothstep(1.345,1.39,face.y)*(1.-smoothstep(1.54,1.62,face.y))*(1.-smoothstep(.135,.19,face.x));
    skinMask*=smoothstep(.16,.48,diffuseColor.r)*smoothstep(-.09,.03,diffuseColor.r-diffuseColor.b);
    skinMask*=smoothstep(.033,.052,length((face.xy-vec2(.077,1.449))*vec2(1.,1.22)));
@@ -44,7 +60,10 @@ export function addVioletJewelry(model){
        (1.-smoothstep(.5+opening*1.35,2.55+opening*1.55,abs(mouth.y-curve)));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.34,.088,.079),ink*.85);
    }
-  `);
+  `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   normal=normalize(mix(normal,nonPerturbedNormal,repair));
+   metalnessFactor*=1.-repair;
+   roughnessFactor=mix(roughnessFactor,.83,repair);`);
  };
  const root=new T.Group();
  root.name='Violet filigree';
