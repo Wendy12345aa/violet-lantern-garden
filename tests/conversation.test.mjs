@@ -1,10 +1,11 @@
+import {fitNeck} from '../neck-fit.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as T from '../three.module.js';
 import {GLTFLoader} from '../GLTFLoader.js';
 import {createRestPose} from '../rest-pose.js';
 import {createConversationPose,replyChoices} from '../conversation.js';
-import {stabilizeWristClips} from '../wrist-motion.js';
+import {stabilizeFace,stabilizeWristClips} from '../wrist-motion.js';
 for(const place of ['meadow','pavilion','lake','lantern']){
  const choices=replyChoices(place);assert.equal(choices.length,2);assert.equal(choices[0].id,'walk');assert(['rest','lake'].includes(choices[1].id));
 }
@@ -49,3 +50,20 @@ for(const name of ['Walking','Running']){
 assert(originalVariation>.001,'Regression fixture reproduces the original wrist shape changes');
 assert.deepEqual(corrected.find(c=>c.name==='Wave').tracks.map(t=>Array.from(t.values)),gltf.animations.find(c=>c.name==='Wave').tracks.map(t=>Array.from(t.values)),'Wave gesture is preserved');
 console.log(`Left hand stability passed for ${selected.length} weighted vertices through walk/run cycles.`);
+// Verify the visible throat stays inside the collar and beneath the jaw.
+stabilizeFace(model);fitNeck(model,corrected);
+const throat=model.getObjectByName('VioletThroat');
+assert(throat);
+const bind=mesh.bindMatrix.clone().invert().multiply(mesh.skeleton.boneInverses[mesh.skeleton.bones.indexOf(throat.parent)].clone().invert());
+for(const clip of corrected.filter(c=>['Walking','Running','Nod','IdleBreathing'].includes(c.name))){
+ mixer.stopAllAction();mixer.clipAction(clip).play();
+ for(let i=0;i<20;i++){
+  mixer.setTime(clip.duration*i/20);model.updateWorldMatrix(true,true);mesh.skeleton.update();
+  for(const v of [6714,7961]){
+   const point=mesh.getVertexPosition(v,new T.Vector3()).applyMatrix4(mesh.matrixWorld);
+   throat.worldToLocal(point);
+   point.applyMatrix4(bind).sub(new T.Vector3(0,1.353,.042)).divide(new T.Vector3(.041,.058,.045));
+   assert(point.length()<1,clip.name+' throat contact '+v+' '+point.length());
+  }
+ }
+}
