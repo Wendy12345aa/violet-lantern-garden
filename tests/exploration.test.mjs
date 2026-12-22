@@ -9,4 +9,7 @@ for(const [x,z,n] of [[.4,0,.4],[1,1,1],[0,0,0]]){
 }
 for(const p of GARDEN_PLACES)assert.equal(nearbyPlace(GARDEN_PLACES,{x:p.dock[0],z:p.dock[2]}),p);
 assert.equal(nearbyPlace(GARDEN_PLACES,{x:0,z:0}),null);
+const spot=[GARDEN_PLACES[0]], [x,,z]=spot[0].dock;
+assert.equal(nearbyPlace(spot,{x,z:z+1.1}),spot[0]);
+assert.equal(nearbyPlace(spot,{x,z:z+1.2}),null);
 console.log('Exploration OK');

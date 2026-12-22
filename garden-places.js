@@ -97,10 +97,54 @@ export function createGardenPlaces(scene){
  soil.needsUpdate=true;
  const bark=wood.clone();bark.color.set('#725b48');bark.roughness=1;bark.bumpScale=.045;
  function curvedBranch(points,r){const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p))),geo=new T.TubeGeometry(curve,14,r,7,false),pos=geo.attributes.position;for(let i=0;i<=14;i++){const center=curve.getPointAt(i/14),factor=1-i/14*.72;for(let k=0;k<=7;k++){const v=new T.Vector3().fromBufferAttribute(pos,i*8+k).sub(center).multiplyScalar(factor).add(center);pos.setXYZ(i*8+k,v.x,v.y,v.z);}}pos.needsUpdate=true;geo.computeVertexNormals();return mesh(tree,geo,bark);}
- curvedBranch([[0,0,0],[-.08,.8,.05],[.11,1.55,-.06],[.02,2.25,.03],[.16,3.05,0]],.17);
- const anchors=[],crown=[];for(let i=0;i<9;i++){const a=i*2.399,r=1.0+(i%3)*.28,x=Math.cos(a)*r,z=Math.sin(a)*r,h=2.65+(i%4)*.19;anchors.push([x,h,z]);curvedBranch([[.07,1.25+(i%3)*.25,0],[x*.35,2.1,z*.38],[x*.75,h-.15,z*.75],[x,h,z]],.055);for(let j=0;j<3;j++){const A=a+j*.8,X=x+Math.cos(A)*.55,Z=z+Math.sin(A)*.55;curvedBranch([[x*.75,h-.15,z*.75],[x,h,z],[X,h+.32+(j%2)*.2,Z]],.019);crown.push([X,h+.35,Z]);}}
+ // The two main forks, exposed roots and tiered crown share the lamp anchors.
+ const trunk=[[0,-.04,0],[-.16,.6,.06],[.09,1.19,-.07],[-.23,1.88,0],[.05,2.64,-.06],[.27,3.44,-.12]];
+ curvedBranch(trunk,.295);
+ for(let i=0;i<9;i++){
+  const a=i*2.4,r=.72+.27*Math.sin(i*4.1);
+  curvedBranch([[-.1,.45,.04],[.28*Math.cos(a),.175,.28*Math.sin(a)],[r*.79*Math.cos(a+.19),.077,r*.79*Math.sin(a+.19)],[r*Math.cos(a),.004,r*Math.sin(a)]],.104);
+ }
+ const anchors=[],crown=[];
+ for(let i=0;i<9;i++){
+  const a=i*2.399,r=i===8?.38:1.24+.48*Math.cos(2*a)+.21*Math.sin(i*3.5);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r,h=i===8?3.74:2.56+(i%4)*.199;
+  const elbow=[x*.62,h-.22,z*.61];
+  anchors.push([x,h,z]);
+  curvedBranch([trunk[i===8?4:3],[x*.29-.075,h-.38,z*.35],elbow,[x,h,z]],i===8?.092:.114);
+  for(let j=-1;j<=1;j++){
+   const A=a+j*1.36,X=x+Math.cos(A)*.47,Z=z+Math.sin(A)*.47,Y=h+.28+.1*Math.cos(j*3+i);
+   curvedBranch([elbow,[x,h,z],[X,Y,Z]],.04);
+   crown.push([X,Y+.11,Z]);
+  }
+ }
+ const cluster=new T.IcosahedronGeometry(1,1),cp=cluster.attributes.position;
+ for(let j=0;j<cp.count;j++){
+  const x=cp.getX(j),y=cp.getY(j),z=cp.getZ(j),s=1+.14*Math.sin(x*17+y*7+z*13);
+  cp.setXYZ(j,x*s,y*s,z*s);
+ }
+ cluster.computeVertexNormals();
+ const canopy=new T.InstancedMesh(cluster,leaf,crown.length*6);
+ const tuft=new T.Object3D();
+ crown.forEach(([x,y,z],i)=>{
+  for(let j=0;j<6;j++){
+   const k=i*6+j,a=k*2.4,r=j?.315:0;
+   tuft.position.set(x+r*Math.cos(a),y+(j===0?.155:.059*Math.sin(k)),z+r*Math.sin(a));
+   tuft.rotation.set(.18*Math.cos(k),a,.14*Math.sin(k));
+   tuft.scale.set(.324+.054*Math.sin(k),.192+.039*Math.cos(k),.275);tuft.updateMatrix();
+   canopy.setMatrixAt(k,tuft.matrix);
+   canopy.setColorAt(k,new T.Color().setScalar(j?.68+.22*Math.sin(k):1.14));
+  }
+ });
+ canopy.castShadow=canopy.receiveShadow=true;tree.add(canopy);
  const leafGeo=new T.BufferGeometry();leafGeo.setAttribute('position',new T.Float32BufferAttribute([0,0,0,.047,.076,0,0,.106,.027,0,.106,.027,.047,.076,0,0,.197,-.01,0,0,0,0,.106,.027,-.047,.076,0,0,.106,.027,0,.197,-.01,-.047,.076,0],3));leafGeo.computeVertexNormals();leaf.side=T.DoubleSide;
- const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const c=crown[i%crown.length],seed=Math.sin(i*127.1+3)*43758.5453,f=seed-Math.floor(seed),a=i*2.399,r=Math.sqrt(f)*.52;leafDummy.position.set(c[0]+Math.cos(a)*r,c[1]+Math.sin(i*2.7)*.34,c[2]+Math.sin(a)*r);leafDummy.rotation.set(Math.sin(i)*1.2,a,Math.cos(i*1.3)*1.1);leafDummy.scale.setScalar(.60+f*.65);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);}foliage.castShadow=true;foliage.receiveShadow=true;tree.add(foliage);
+ const up=new T.Vector3(0,1,0),dir=new T.Vector3();
+ const foliage=new T.InstancedMesh(leafGeo,leaf,2160),leafDummy=new T.Object3D();for(let i=0;i<2160;i++){const k=i%(crown.length*6),a=i*2.399,f=(i*.61803)%1;
+  canopy.getMatrixAt(k,tuft.matrix);
+  const v=Math.sin(i*4.73)*.9,r=Math.sqrt(1-v*v);
+  leafDummy.position.set(Math.cos(a)*r*.97,v*.97,Math.sin(a)*r*.97).applyMatrix4(tuft.matrix);
+  dir.set(Math.cos(a)*r,v+.24,Math.sin(a)*r).transformDirection(tuft.matrix);
+  leafDummy.quaternion.setFromUnitVectors(up,dir);leafDummy.rotateY(i*1.732);
+  leafDummy.scale.setScalar(.76+f*.53);leafDummy.updateMatrix();foliage.setMatrixAt(i,leafDummy.matrix);foliage.setColorAt(i,new T.Color().setScalar(.96+f*.51+v*.27));}foliage.castShadow=true;foliage.receiveShadow=true;tree.add(foliage);
  treeTrim(tree,anchors);
  const lanterns=[];for(let i=0;i<8;i++){const [x,h,z]=anchors[i],y=h-.79-(i%3)*.13;
   branch(tree,[x,h+.008,z],[x,y+.18,z],.012,trim);
@@ -117,9 +161,9 @@ export function createGardenPlaces(scene){
  for(const lamp of lanterns){
   const sprite=new T.Sprite(haloMat);sprite.scale.set(1.24,1.36,1);lamp.add(sprite);
  }
- const treeLight=new T.PointLight('#f5c78c',0,8,2);treeLight.position.set(0,2,0);tree.add(treeLight);label(tree,'灯 笼 树',4.15);
+ const treeLight=new T.PointLight('#f5c78c',0,8,2);treeLight.position.set(0,2,0);tree.add(treeLight);label(tree,'灯 笼 树',4.9);
  let night=false,season='spring',lanternUntil=-1;
- function environment(on,nextSeason,period='day'){night=on;season=nextSeason;lilies.visible=season!=="winter";leaf.color.set({spring:'#8d9e7c',summer:'#527b62',autumn:'#b1834b',winter:'#b5c5d5'}[season]);foliage.count=season==='winter'?180:2160;bloom.color.set(season==='winter'?'#9eacd0':season==='autumn'?'#c0a579':'#b299d7');waterUniforms.uNight.value=on?1:0;waterUniforms.uWinter.value=season==='winter'?1:0;
+ function environment(on,nextSeason,period='day'){night=on;season=nextSeason;lilies.visible=season!=="winter";leaf.color.set({spring:'#8d9e7c',summer:'#527b62',autumn:'#b1834b',winter:'#b5c5d5'}[season]);canopy.visible=season!=="winter";foliage.count=season==='winter'?0:2160;bloom.color.set(season==='winter'?'#9eacd0':season==='autumn'?'#c0a579':'#b299d7');waterUniforms.uNight.value=on?1:0;waterUniforms.uWinter.value=season==='winter'?1:0;
    const colors=on?['#142725','#3a4e48','#596875']:period==='dawn'?['#46564f','#7d877a','#c5b8bf']:period==='sunset'?['#4d5145','#8a8771','#c9ac94']:['#344f48','#778675','#b8c5c4'];
    for(const [i,key] of ['uDeep','uShallow','uSky'].entries())waterUniforms[key].value.set(colors[i]);
  }

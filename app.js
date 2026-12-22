@@ -2,9 +2,9 @@ import {createRoom,roomBounds} from './cottage-room.js?rev=craft';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
 import {shadeViolet} from './violet-shading.js';
-import {steering,nearbyPlace,touchControls} from './exploration.js?rev=near';
+import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
 import {createDailyLife} from './daily-life.js?rev=room';
-import {createHome} from './garden-home.js?rev=craft';
+import {createHome} from './garden-home.js?rev=close';
 import {createWildlife} from './wildlife.js?rev=craft';
 import {createTrails} from './garden-trails.js?rev=craft';
 import {deckHeight} from './garden-plan.js?rev=home';
@@ -25,7 +25,7 @@ import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
 import {createFlowerMeadow} from './flower-meadow.js?rev=craft';
-import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=craft';
+import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=close';
 import {createRestPose} from './rest-pose.js?rev=home';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=home';
 import {seatPosition} from './seat-transition.js';
@@ -317,6 +317,7 @@ $('run').onclick=()=>{if(!rigReady||selectedModel!=='rigged')return;runMode=!run
 $('roam').onclick=()=>{gesture=null;roam=!roam;toggle('roam',roam);nextRoam=0;if(!roam)target.copy(pet.position).setY(0);};$('follow').onclick=()=>{follow=!follow;toggle('follow',follow);viewAnchor.copy(pet.position).setY(1.15);};toggle('follow',true);$('reset').onclick=()=>{if(inside)crossDoor(false);naturalPauses.cancel(t);quietUntil=0;speechPauseUntil=0;$('companion-speech').hidden=true;seatingActive=false;restAmount=0;pendingVisit=null;pendingMove=null;applyRestPose?.(0);keys.clear();runMode=false;toggle('run',false);locomotionSpeed=.32;roam=false;portrait=false;toggle('roam',false);toggle('portrait',false);gesture=null;pet.position.set(0,0,0);pet.rotation.y=0;target.set(0,0,0);center.set(0,1.15,0);viewAnchor.copy(center);ring.visible=false;follow=true;toggle('follow',true);angle=.23;elevation=.18;distance=fullDistance();};
 $('portrait').onclick=()=>{portrait=!portrait;toggle('portrait',portrait);if(portrait){cancelVisit();roam=false;toggle('roam',false);target.copy(pet.position).setY(0);angle=pet.rotation.y+.08;elevation=.10;distance=innerWidth<650?2.8:3.8;}else{distance=fullDistance();elevation=.18;}};
 
+let finishedPlace=null;
 function crossDoor(enter){
  if(inside===enter)return;
  if(enter){
@@ -328,6 +329,7 @@ function crossDoor(enter){
   ({angle,elevation,distance,follow,portrait}=outdoorView);
  }
  inside=enter;
+ finishedPlace=enter?null:GARDEN_PLACES.find(p=>p.id==='cottage');
  const destination=inside?room.scene:scene;
  destination.add(pet,ring);
  keys.clear();input.clear();drive=0;gesture=null;naturalPauses.cancel(t);naturalPause=null;
@@ -367,6 +369,7 @@ function interact(place){
  if(!life){memory.rememberPlace(place.id);progress.visit(place.id);}
  if(place.seat){pet.position.x=place.dock[0];pet.position.z=place.dock[2];}target.copy(pet.position);route=[];
  if(!life){roam=false;toggle('roam',false);runMode=false;toggle('run',false);}
+ finishedPlace=place;
  visit={place,life,stage:'interact',source:life?'自主':autoTour?'游园':'手动',until:t+(place.seat?12:7)};
  if(place.line&&dialogueEnabled&&t>=quietUntil&&!chat.open)showSpeech(place.line,{offerReplies:false,pause:false});
  gesture=['lantern','courtyard'].includes(place.id)?'Wave':['lake','cottage'].includes(place.id)?'Nod':null;setAction(gesture||'IdleBreathing',true);
@@ -411,7 +414,9 @@ function updateVisit(dt,moving){
  const prompt=$('interact'),label=$('interact-label');
  const available=rigReady&&selectedModel==='rigged'&&(inside||active||!!nearby);
  prompt.disabled=!available;
- prompt.hidden=!available||chat.open||photoMode||$('journal').open||!controlsPanel.hidden;
+ // Wait for the player to leave before offering the same action again.
+ if(finishedPlace&&!seatingActive&&!visit&&Math.hypot(pet.position.x-finishedPlace.dock[0],pet.position.z-finishedPlace.dock[2])>1.45)finishedPlace=null;
+ prompt.hidden=!available||!!visit||seatingActive||(!inside&&!!nearby&&nearby===finishedPlace)||chat.open||photoMode||$('journal').open||!controlsPanel.hidden;
  if(available){
   const verb=inside?'返回庭院':active?'结束互动':nearby.id==='cottage'?'进入听风居':nearby.verb;
   if(label.textContent!==verb)label.textContent=verb;
@@ -473,7 +478,7 @@ const input=touchControls(canvas,$('walk-stick'),(dx,dy)=>{
  const rect=canvas.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(walkPlane,groundHit)){roam=false;toggle('roam',false);moveTo(groundHit,true); }
 },()=>chat.open||$('journal').open);
 canvas.onwheel=e=>{if(chat.open)return;if(innerHeight<700&&!e.ctrlKey)return;e.preventDefault();distance=T.MathUtils.clamp(distance+e.deltaY*.007,2.8,18);};
-window.onkeydown=e=>{if(chat.open||photoMode||$('journal').open)return;if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&!e.repeat){$('interact').click();return;}keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>{keys.clear();drive=0;};
+window.onkeydown=e=>{if(chat.open||photoMode||$('journal').open)return;if(e.ctrlKey||e.metaKey||e.altKey)return;if(e.target.closest('select,input,textarea')||e.target.closest('button')&&[' ','Enter'].includes(e.key))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key.toLowerCase()==='f'&&!e.repeat){if(controlsPanel.hidden&&(!visit||visit.stage==='interact')&&(!seatingActive||visit))$('interact').click();return;}keys.add(e.key.toLowerCase());if(e.key===' '&&!e.repeat)jump();};window.onkeyup=e=>keys.delete(e.key.toLowerCase());window.onblur=()=>{keys.clear();drive=0;};
 let viewTop=0,viewHeight=innerHeight,cameraFraming=1;
 function resize(){const narrow=innerWidth<650,wide=innerWidth>=1100,height=Math.max(360,innerHeight);viewTop=wide?0:narrow?118:70;const bottom=62;viewHeight=Math.max(100,height-viewTop-bottom);cameraFraming=Math.max(1,height/viewHeight*.88);camera.aspect=innerWidth/height;camera.setViewOffset(innerWidth,height,0,height/2-(viewTop+viewHeight/2),innerWidth,height);camera.updateProjectionMatrix();renderer.setSize(innerWidth,height);renderer.setViewport(0,0,innerWidth,height);}window.onresize=resize;resize();
 // Compose the conversation separately so orbit, zoom and follow settings survive closing.

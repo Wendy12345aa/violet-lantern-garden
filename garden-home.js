@@ -4,7 +4,7 @@ import * as T from './three.module.js';
 // Local origin is the centre of the cottage. The front door faces south (+Z).
 export function createHome(scene){
  const root=new T.Group();root.name='听风居';root.position.set(-12.6,0,0);scene.add(root);
- const wood='#783e35',cherry='#a34f3a',gold='#d7a15a',cream='#ffe6c0',tile='#44425e';
+ const wood='#783e35',cherry='#a34f3a',gold='#d7a15a',cream='#ffe6c0',tile='#424d69';
  const cube=bevel(),round=new T.CylinderGeometry(1,1,1,24),oval=new T.SphereGeometry(1,12,8),rock=new T.DodecahedronGeometry();
  const ring=new T.TorusGeometry(1,.065,6,32);
  const soft=new T.MeshStandardMaterial({roughness:.83}),oak=new T.MeshStandardMaterial({map:grain(),roughness:.76});
@@ -44,7 +44,7 @@ export function createHome(scene){
  for(let i=0;i<2;i++)put(cube,'#bdaca1',0,.09+i*.074,2.8-i*.18,2.12,.19+i*.08,.4);
  for(const side of [-1,1]){
   for(const x of [.89,2.94]){
-   put(cube,wood,x*side,1.79,2.08,.175,3.14,.19);
+   put(cube,wood,x*side,1.68,2.08,.175,2.92,.19);
    for(const y of [.45,2.78,3.08])put(cube,gold,x*side,y,2.08,.207,.073,.215);
   }
   for(const z of [-1.35,-.32,.76,1.84])put(cube,wood,side*3,1.64,z,.115,2.82,.115);
@@ -72,7 +72,7 @@ export function createHome(scene){
  }
  // A hipped roof with lifted corners and raised tile seams.
  function roofPoint(u,v,side){
-  return [u*(2.22+1.48*v),4.74-1.65*v-.25*Math.sin(Math.PI*v)+.44*v*u**6,.34+side*2.49*v];
+  return [u*(2.22+1.48*v),4.74-1.65*v-.34*Math.sin(Math.PI*v)+.55*v*u**6+.095*u**6,.34+side*2.49*v];
  }
  const vertices=[];
  for(const side of [-1,1]){
@@ -80,7 +80,7 @@ export function createHome(scene){
    const u=i/18-1;
    for(let j=0;j<8;j++){
     const a=roofPoint(u,j/8,side),b=roofPoint(u,(j+1)/8,side);
-    if(i%2===0)beam(a,b,i===0||i===36?.073:.029,i===0||i===36?gold:'#69627a');
+    beam(a,b,i===0||i===36?.078:.052,i===0||i===36?gold:'#697793');
     if(i===36)continue;
     const c=roofPoint(u+1/18,j/8,side),d=roofPoint(u+1/18,(j+1)/8,side);
     vertices.push(...a,...b,...c,...b,...d,...c);
@@ -91,21 +91,38 @@ export function createHome(scene){
    const a=roofPoint(side,j/8,1),b=roofPoint(side,(j+1)/8,1),c=roofPoint(side,j/8,-1),d=roofPoint(side,(j+1)/8,-1);
    vertices.push(...a,...b,...d,...a,...d,...c);
   }
-  beam([side*2.18,4.74,.34],[side*2.56,4.94,.34],.09,gold);
+  for(let j=0;j<9;j++){
+   const a=j*.38;
+   put(oval,gold,side*(2.31+.209*Math.sin(a)),4.834+.169*(1-Math.cos(a)),.34,.096-j*.005,.085-j*.004,.118);
+  }
+  for(const sideZ of [-1,1]){
+   for(let k=0;k<=6;k++){
+    const a=k*.41;
+    put(oval,gold,side*(3.68+.145*Math.sin(a)),3.74+.15*(1-Math.cos(a)),.34+sideZ*2.49,.087-.006*k,.08-.006*k,.078);
+   }
+  }
  }
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();
  const roof=new T.Mesh(geo,new T.MeshStandardMaterial({color:tile,side:T.DoubleSide}));
  roof.castShadow=true;roof.receiveShadow=true;root.add(roof);
  beam([-2.28,4.74,.34],[2.28,4.74,.34],.12,tile);
+ beam([-2.36,4.858,.34],[2.36,4.858,.34],.039,gold);
  for(const side of [-1,1]){
   for(let j=0;j<=36;j++){
    const [x,y,z]=roofPoint(j/18-1,1,side);
    put(oval,tile,x,y+.04,z+side*.06,.091,.089,.123);
    put(oval,gold,x,y+.04,z+side*.17,.032,.032,.017);
   }
-  for(let i=0;i<6;i++){
-   const x=side*(2.2+i*.077);
-   put(oval,i===5?gold:tile,x,4.81+.01*i*i,.34,.102,.125,.134);
+  for(const x of [.89,2.94]){
+   for(const y of [.72,2.59])put(cube,gold,x*side,y,2.185,.101,.109,.026,soft,new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),Math.PI/4));
+  }
+  for(const k of [-1,1]){
+   for(const h of [-1,1]){
+    put(cube,wood,1.9*side+k*.452,1.75+h*.347,1.979,.024,.306,.052);
+    put(cube,wood,1.9*side+k*.36,1.75+h*.452,1.979,.192,.026,.052);
+    put(cube,wood,.43*side+k*.25,1.92+h*.356,2.012,.025,.291,.047);
+    put(cube,wood,.43*side+k*.205,1.92+h*.31,2.012,.106,.024,.047);
+   }
   }
  }
  // Low courtyard boundary, flowering tree, scattered blossom clusters.
