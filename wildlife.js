@@ -64,10 +64,19 @@ export function createWildlife(scene,flowers,mobile=false){
   butterfly.setColorAt(2*i,hue);butterfly.setColorAt(2*i+1,hue);
   return {x:Infinity,z:Infinity,y:0,alarm:0};
  });
+ let ripple=null;
+ function stir(pos,t){
+  ripple={x:pos.x,z:pos.z,t};
+  for(const perch of resting){
+   if(perch.id===pos.id)perch.depart=t;
+   if(Math.hypot(perch.x-pos.x,perch.z-pos.z)<3)perch.alarm=1;
+  }
+ }
  function flutter(t,dt,power,actor){
   butterfly.visible=power>.015;if(!butterfly.visible)return;
   for(let i=0;i<butterflies;i++){
    const anchor=resting[i],seed=i*2.4,r=2.4+(i%6)*1.14;
+   if(anchor.depart!=null&&t-anchor.depart>1.2){anchor.x=Infinity;anchor.depart=null;}
    if(Math.hypot(anchor.x-actor.x,anchor.z-actor.z)>13){
     const pos=flowers.bloomNear(actor.x+r*cos(seed),actor.z+r*sin(seed));
     if(!pos){place(butterfly,2*i,0,-5,0,0,0,0);place(butterfly,2*i+1,0,-5,0,0,0,0);continue;}
@@ -75,11 +84,11 @@ export function createWildlife(scene,flowers,mobile=false){
    }
    const distance=Math.hypot(actor.x-anchor.x,actor.z-anchor.z);
    anchor.alarm=T.MathUtils.damp(anchor.alarm,1-smooth(distance,.55,2),4,dt);
-   const phase=t*(.74+.035*(i%5))+seed,flight=Math.max(anchor.alarm,smooth(sin(phase*.82),-.86,-.05));
+   const phase=t*(.74+.035*(i%5))+seed,flight=Math.max(anchor.depart!=null?1:0,anchor.alarm,smooth(sin(phase*.82),-.86,-.05));
    const x=anchor.x+flight*(.85*cos(phase)+.21*sin(2.6*phase));
    const z=anchor.z+flight*.66*sin(phase*1.4);
    const y=anchor.y+.075+flight*(.62+.19*cos(phase*2.3)+.065*sin(phase*6)+anchor.alarm*.52);
-   const scale=(.84+.19*sin(seed))*power*(1-smooth(distance,10,13))*smooth(t-anchor.born,0,.65);
+   const scale=(anchor.depart==null?1:1-smooth(t-anchor.depart,.7,1.2))*(.84+.19*sin(seed))*power*(1-smooth(distance,10,13))*smooth(t-anchor.born,0,.65);
    const flap=.69+.54*sin(26*t+seed)*(.33+.67*flight);
    for(let k=0;k<2;k++){
     const side=k?1:-1;
@@ -120,7 +129,12 @@ export function createWildlife(scene,flowers,mobile=false){
   for(let i=0;i<n;i++){
    const a=t*(.44+.055*(i%7))+i*2.4;
    const dx=wrap(i*6.118-p.x+sin(a)*.63,17),dz=wrap(i*9.673-p.z+cos(a*.8)*.47,17);
-   coords.setXYZ(i,p.x+dx,.92+.54*sin(a*.65)+.08*cos(3*a),p.z+dz);
+   if(ripple&&i<8&&t-ripple.t<4){
+    const age=t-ripple.t,amount=smooth(age,0,.85)*(1-smooth(age,2.4,4));
+    const radius=.34+age*.28;
+    coords.setXYZ(i,T.MathUtils.lerp(p.x+dx,ripple.x+radius*sin(a+age),amount),
+     .9+.42*sin(a)+amount*age*.25,T.MathUtils.lerp(p.z+dz,ripple.z+radius*cos(a+age),amount));
+   }else coords.setXYZ(i,p.x+dx,.92+.54*sin(a*.65)+.08*cos(3*a),p.z+dz);
    glints.attributes.pulse.setX(i,power*(1-smooth(Math.hypot(dx,dz),6.3,8.45))*(.17+.83*smooth(sin(3.7*a),-.43,.96)));
   }
   coords.needsUpdate=glints.attributes.pulse.needsUpdate=true;
@@ -150,7 +164,7 @@ export function createWildlife(scene,flowers,mobile=false){
   }
  }
  let sun=0,lights=0,flockPower=0,fishLight=1,fishTime=0,lastSeason;
- return {update(t,dt,actor,season,period,weather){
+ return {stir,update(t,dt,actor,season,period,weather){
   if(lastSeason!==season){for(const perch of resting)perch.x=Infinity;lastSeason=season;}
   const winter=season==='winter',night=period==='night',dusk=period==='sunset';
   const clear=1-.99*weather.rain;

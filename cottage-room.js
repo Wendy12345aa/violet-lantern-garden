@@ -119,12 +119,32 @@ export function createRoom(){
   box(leaf,paper,.19*side,0,0,.371,.045,.462);
   for(let j=0;j<6;j++)box(leaf,wood,side*(.065+j*.047),.024,-.032+.015*(j%3),.008,.003,.31-.02*(j%4));
  }
- for(let i=-2;i<=2;i++){
-  const stem=new T.Group();rear.add(stem);stem.position.set(-1.08,1.24,.72);stem.rotation.z=i*.31;
-  const h=.57+Math.cos(i*4)*.12;box(stem,wood,0,h/2,0,.017,h,.018);
-  for(let j=0;j<5;j++)bead(stem,'#ff9aa4',Math.cos(j*1.257)*.067,h+Math.sin(j*1.257)*.067,.02,.056,.055,.04);
-  bead(stem,gold,0,h,.055,.04,.04,.03);
+ // Reuse seven stems so changing the arrangement creates no new geometry.
+ const stems=[0,-1,1,-2,2,-3,3].map(i=>{
+  const stem=new T.Group();rear.add(stem);stem.position.set(-1.08,1.26,.72);
+  stem.rotation.z=i*.233;
+  const h=[.72,.56,.64,.68,.51,.5,.64][Math.abs(i)*2-(i<0?1:0)];
+  box(stem,'#567448',0,h/2,0,.016,h,.016);
+  bead(stem,'#75965a',.049,h*.55,0,.087,.026,.035).rotation.z=.55;
+  const petals=[];
+  for(let j=0;j<7;j++){
+   const a=j*2*Math.PI/7;
+   const petal=bead(stem,paper,Math.cos(a)*.072,h+Math.sin(a)*.072,.025,.062,.037,.026);
+   petal.rotation.z=a;petals.push(petal);
+  }
+  bead(stem,gold,0,h,.055,.043,.043,.031);
+  return {stem,petals};
+ });
+ function arrange(colors){
+  stems.forEach(({stem,petals},i)=>{
+   const color=colors[colors.length-1-i];
+   stem.visible=!!color;
+   if(!color)return;
+   if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.8}));
+   for(const petal of petals)petal.material=mats.get(color);
+  });
  }
+ arrange([]);
  scene.add(new T.HemisphereLight('#fff0de','#d3a8b9',1.78));
  const sun=new T.DirectionalLight('#ffedd7',1.65);sun.position.set(3,6,4);scene.add(sun);
  const glow=new T.PointLight('#ff984a',5.8,6);glow.position.set(0,2.6,-1.76);scene.add(glow);
@@ -148,7 +168,7 @@ export function createRoom(){
  }
  const shadow=bead(scene,'#412332',0,.035,0,.58,.009,.41);
  shadow.material.transparent=true;shadow.material.opacity=.38;
- return {scene,update(camera,actor,period){
+ return {scene,arrange,update(camera,actor,period){
   shadow.position.x=actor.x;shadow.position.z=actor.z;
   sun.intensity=period==='night' ? .64 : 1.65;
   for(const g of walls)g.visible=camera.position.dot(g.position)<g.position.lengthSq()-.2;

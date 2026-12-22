@@ -64,24 +64,30 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
     shader.uniforms.uSunStrength=sunStrength;shader.uniforms.uMeadowTime=time;shader.uniforms.uWind=wind;shader.uniforms.uPetXZ=petXZ;shader.uniforms.uGrowth=growth;
     shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
       ${cloudShader}
-      uniform float uMeadowTime;uniform float uWind;uniform float uGrowth;uniform vec2 uPetXZ;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
+      uniform float uMeadowTime;uniform float uWind;uniform float uGrowth;uniform vec2 uPetXZ;attribute float aPicked;attribute vec3 aBloomColor;attribute float aPetal;varying vec3 vBloomColor;varying float vPetal;`)
       .replace('#include <begin_vertex>',`#include <begin_vertex>
       vBloomColor=aBloomColor;vPetal=aPetal;
       vec2 rootXZ=modelMatrix[3].xz+instanceMatrix[3].xz;
       vColor.rgb*=fieldLight(rootXZ,uMeadowTime);
       float bend=pow(clamp(position.y/.54,0.,1.),2.);
       float breeze=sin(uMeadowTime*1.25+rootXZ.x*.58+rootXZ.y*.29)*.037+sin(uMeadowTime*.7+rootXZ.y*.87)*.018;
-      transformed.y*=uGrowth;transformed.x+=breeze*bend*uWind;transformed.z+=breeze*.42*bend*uWind;
-      vec2 away=rootXZ-uPetXZ;float clearance=1.-smoothstep(.32,.92,length(away));
-      transformed.y*=1.-clearance*.78;transformed.xz+=normalize(away+vec2(.001))*clearance*.12*bend;
+      float crest=smoothstep(.1,1.,sin(dot(rootXZ,vec2(.73,.38))-uMeadowTime*1.7+.6*sin(rootXZ.y*.7)));
+      vec2 away=rootXZ-uPetXZ;
+      float clearance=1.-smoothstep(.18,1.14,length(away));
+      vec2 sway=vec2(1.,.42)*(breeze+.089*crest)*min(uWind,1.85);
+      sway+=away/max(.12,length(away))*clearance*.31;
+      // Each stem has a random yaw. Project the world wind into its own axes.
+      transformed.xz+=bend*vec2(dot(sway,normalize(instanceMatrix[0].xz)),dot(sway,normalize(instanceMatrix[2].xz)));
+      transformed.y*=uGrowth*(1.-.68*clearance-.06*crest)*smoothstep(26.,30.,uMeadowTime-aPicked);
       float placeClear=max(1.-smoothstep(2.8,3.2,distance(rootXZ,vec2(-8.,-8.))),1.-smoothstep(4.35,4.7,distance(rootXZ,vec2(9.,-7.))));
       placeClear=max(placeClear,1.-smoothstep(2.6,3.,distance(rootXZ,vec2(0.,11.))));transformed.y*=1.-placeClear*.995;`);
     shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectDiffuse+=diffuseColor.rgb*uSunStrength*mix(.24,.065,vPetal);').replace('#include <common>','#include <common>\nuniform float uSunStrength;varying vec3 vBloomColor;varying float vPetal;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(vec3(1.),vBloomColor,vPetal);');
   };
-  material.customProgramCacheKey=()=> 'flower-meadow-wind-v2';
+  material.customProgramCacheKey=()=> 'flower-meadow-wind-v3';
+  const picked=new Map();
   const pool=[],tiles=new Map(),dummy=new T.Object3D(),columns=Math.ceil(Math.sqrt(count));let currentX=Infinity,currentZ=Infinity,generation=0;
   for(let n=0;n<tileCount;n++){
-    const geo=geometry.clone(),bloom=new T.InstancedBufferAttribute(new Float32Array(count*3),3);geo.setAttribute('aBloomColor',bloom);
+    const geo=geometry.clone(),bloom=new T.InstancedBufferAttribute(new Float32Array(count*3),3);geo.setAttribute('aBloomColor',bloom);geo.setAttribute('aPicked',new T.InstancedBufferAttribute(new Float32Array(count),1));
     const mesh=new T.InstancedMesh(geo,material,count);mesh.receiveShadow=true;mesh.castShadow=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.boundingSphere=new T.Sphere(new T.Vector3(6,.6,6),10);scene.add(mesh);pool.push({mesh,bloom,key:null});
   }
   function assign(tile,x,z){
@@ -94,6 +100,9 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       dummy.scale.set(.58+.62*s,s,.58+.62*s).multiplyScalar(Math.max(.001,growthFactor));dummy.updateMatrix();tile.mesh.setMatrixAt(i,dummy.matrix);
       const color=palette[Math.floor(fieldHash(Math.floor((ix+wave+r*2)/4),Math.floor((iz+wave+r*2)/4),97)*palette.length)];tile.bloom.setXYZ(i,color.r,color.g,color.b);
     }
+    const stamps=tile.mesh.geometry.attributes.aPicked;
+    for(let i=0;i<count;i++)stamps.setX(i,picked.get(tile.key+':'+i)??-60);
+    stamps.needsUpdate=true;
     tile.mesh.instanceMatrix.needsUpdate=true;tile.bloom.needsUpdate=true;generation++;
   }
   const groundMaterial=new T.MeshStandardMaterial({color:'#667e65',roughness:1});
@@ -251,19 +260,30 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   // Look up nearby flower heads only when a butterfly needs a new perch.
   function bloomNear(x,z){
     let best=12,found=null;
-    for(const {mesh} of tiles.values()){
+    for(const {mesh,key,bloom} of tiles.values()){
       const ox=mesh.position.x,oz=mesh.position.z;
       if(x<ox-3.5||x>ox+TILE_SIZE+3.5||z<oz-3.5||z>oz+TILE_SIZE+3.5)continue;
       const m=mesh.instanceMatrix.array;
       for(let k=0;k<m.length;k+=16){
         const px=ox+m[k+12],pz=oz+m[k+14],d=(px-x)**2+(pz-z)**2;
         if(d>=best||m[k+5]<.88||Math.hypot(px+8,pz+8)<3.3||Math.hypot(px-9,pz+7)<4.8||Math.hypot(px,pz-11)<3.2)continue;
-        best=d;found={x:px+m[k+4]*.53,y:m[k+5]*.53*growth.value,z:pz+m[k+6]*.53};
+        const index=k/16,stamp=mesh.geometry.attributes.aPicked;
+        if(time.value-stamp.getX(index)<30)continue;
+        best=d;found={index,stamp,id:key+':'+index,d,color:'#'+new T.Color().fromBufferAttribute(bloom,index).getHexString(),x:px+m[k+4]*.53,y:m[k+5]*.53*growth.value,z:pz+m[k+6]*.53};
       }
     }
     return found;
   }
+  function pick(player){
+    const flower=bloomNear(player.x,player.z);
+    if(!flower||flower.d>(mobile?2:1.6)**2)return null;
+    picked.set(flower.id,time.value);
+    flower.stamp.setX(flower.index,time.value);
+    flower.stamp.needsUpdate=true;
+    return flower;
+  }
   function update(player,seconds,viewCenter=player){
+    for(const [id,at] of picked)if(seconds-at>=30)picked.delete(id);
     time.value=seconds;petXZ.value.set(player.x,player.z);const x=Math.floor(viewCenter.x/TILE_SIZE),z=Math.floor(viewCenter.z/TILE_SIZE);
     if(x!==currentX||z!==currentZ){
       const desired=new Set();for(let dx=-radius;dx<=radius;dx++)for(let dz=-radius;dz<=radius;dz++)desired.add((x+dx)+','+(z+dz));
@@ -276,5 +296,5 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
   }
   update(new T.Vector3(),0);
   setSeason('spring');
-  return {update,bloomNear,setNight,setSeason,setTimeOfDay,setLightDirection(v){lightDirection.value.copy(v);},setSunStrength(v){sunStrength.value=v;},setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
+  return {update,pick,bloomNear,setNight,setSeason,setTimeOfDay,setLightDirection(v){lightDirection.value.copy(v);},setSunStrength(v){sunStrength.value=v;},setWind(value){wind.value=T.MathUtils.clamp(value,.2,3);},stats:()=>({season,timeOfDay,night:isNight,tileCount:tiles.size,flowerCount:tileCount*count,tileX:currentX,tileZ:currentZ,generation,keys:[...tiles.keys()].sort()}),dispose(){for(const tile of pool){scene.remove(tile.mesh);tile.mesh.geometry.dispose();}geometry.dispose();material.dispose();for(const o of [ground,sky,motes]){scene.remove(o);o.geometry.dispose();o.material.dispose();}}};
 }

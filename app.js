@@ -1,11 +1,11 @@
-import {createRoom,roomBounds} from './cottage-room.js?rev=craft';
+import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
 import {shadeViolet} from './violet-shading.js';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
 import {createDailyLife} from './daily-life.js?rev=room';
 import {createHome} from './garden-home.js?rev=close';
-import {createWildlife} from './wildlife.js?rev=craft';
+import {createWildlife} from './wildlife.js?rev=blooms';
 import {createTrails} from './garden-trails.js?rev=craft';
 import {deckHeight} from './garden-plan.js?rev=home';
 import {createLightCycle} from './light-cycle.js';
@@ -24,7 +24,7 @@ import {createPhotoCapture,photoFilename} from './photo-mode.js';
 import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=roundjaw';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
-import {createFlowerMeadow} from './flower-meadow.js?rev=craft';
+import {createFlowerMeadow} from './flower-meadow.js?rev=blooms';
 import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=close';
 import {createRestPose} from './rest-pose.js?rev=home';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=home';
@@ -34,6 +34,41 @@ import {createConversationPose,replyChoices} from './conversation.js?rev=soft-tu
 import {createDialogue} from './companion-dialogue.js?rev=relationship-context';
 import {DIALOGUE_ENDPOINT} from './dialogue-config.js?rev=gemini-connected';
 const $=id=>document.getElementById(id);let renderer,photoMode=false;
+const flowerButton=$('pick-flower'),flowerKey='violet-bouquet-v1';
+const gifts={hand:null,vase:[]};
+const validPetal=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
+try{
+ const saved=JSON.parse(localStorage.getItem(flowerKey));
+ if(validPetal(saved?.hand))gifts.hand=saved.hand;
+ if(Array.isArray(saved?.vase))gifts.vase=saved.vase.filter(validPetal).slice(-7);
+}catch{}
+function displayGifts(){
+ $('flower-action').textContent=gifts.hand?'送给紫灯':'采花';
+ flowerButton.style.setProperty('--petal',gifts.hand||'#ffe4aa');
+ $('vase-note').textContent=(gifts.hand?'手里有一朵花，点「送给紫灯」就能送出。':'')+
+  (gifts.vase.length?'书桌上的青瓷瓶里有 '+gifts.vase.length+' 朵花，保留最近送出的七朵。':'走进花丛，点「采花」再送给紫灯。她会把花插在书桌上。');
+}
+displayGifts();
+let nextPick=0;
+flowerButton.onclick=()=>{
+ if(flowerButton.hidden||t<nextPick)return;
+ if(gifts.hand){
+  gifts.vase=[...gifts.vase.slice(-6),gifts.hand];gifts.hand=null;
+  room?.arrange(gifts.vase);
+  const thanks=['这朵送给我呀？我把它插在书桌上了。','正好，给瓶里的花添个伴。','今晚读书，抬眼就能看见你送的花了。'];
+  showSpeech(thanks[gifts.vase.length===1?0:1+Math.floor(Math.random()*2)],{offerReplies:false});
+ }else{
+  if(inside)return;
+  const bloom=flowers.pick(pet.position);
+  if(!bloom){showSpeech('这里够不到花，再往花丛里走几步吧。',{offerReplies:false,pause:false});return;}
+  gifts.hand=bloom.color;wildlife.stir(bloom,t);
+  showSpeech('这朵开得正好。',{offerReplies:false});
+ }
+ nextPick=t+.55;
+ displayGifts();
+ try{localStorage.setItem(flowerKey,JSON.stringify(gifts));}
+ catch{$('vase-note').textContent+=' 当前仅本次游玩有效。';}
+};
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
 let musicEnabled=false,musicBusy=false,musicWanted=true;
 const music=createSeasonMusic({onChange:on=>{musicEnabled=on;$('music-toggle').setAttribute('aria-pressed',String(on));$('music-toggle').textContent=on?'背景音乐':musicWanted?'音乐待播放':'背景音乐';}});
@@ -321,7 +356,7 @@ let finishedPlace=null;
 function crossDoor(enter){
  if(inside===enter)return;
  if(enter){
-  room??=createRoom();
+  room??=createRoom();room.arrange(gifts.vase);
   outdoorView={angle,elevation,distance,follow,portrait};
   angle=0;elevation=.24;distance=innerWidth<610?5.7:5.3;follow=true;portrait=false;
   dailyLife.record('room',period,'手动');
@@ -411,6 +446,7 @@ function updateVisit(dt,moving){
   visit.logged=true;
  }
  const nearby=inside?null:nearbyPlace(GARDEN_PLACES,pet.position),active=visit?.stage==='interact';
+ flowerButton.hidden=!rigReady||selectedModel!=='rigged'||!!visit||seatingActive||chat.open||photoMode||$('journal').open||!controlsPanel.hidden||(inside&&!gifts.hand);
  const prompt=$('interact'),label=$('interact-label');
  const available=rigReady&&selectedModel==='rigged'&&(inside||active||!!nearby);
  prompt.disabled=!available;
