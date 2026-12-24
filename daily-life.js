@@ -1,6 +1,6 @@
 const key='violet-life-log-v1';
 const periods={dawn:'清晨',day:'白昼',sunset:'晚霞',night:'夜晚'};
-const actions={room:'走进听风居',
+const actions={gift:'把你送的花插进青瓷瓶',room:'走进听风居',
  walk:'沿着花径散步',flowers:'停下来欣赏花丛',sleeve:'整理了衣袖',view:'停下来眺望远山',
  pavilion:'在紫藤亭坐下歇脚',lake:'在月光湖边看水波',lantern:'点亮了树上的灯笼',
  cottage:'点亮了听风居的窗灯',tea:'在小院捧起一杯热茶',swing:'坐上花枝秋千',courtyard:'在庭院里赏花'
@@ -10,10 +10,39 @@ const preference={
  sunset:['lake','tea','lantern'],night:['lantern','cottage','lake']
 };
 
+// A wish becomes a diary entry only after Violet actually arrives.
+const habits={
+ rest:['pavilion','走得有点累了，想在藤荫下歇歇脚。',26],
+ rain:['pavilion','亭檐下听雨，像有人在轻轻敲鼓。',21],
+ gift:['cottage','我把窗灯点亮了，正好照着你送的花。',10],
+ warm:['tea','手指有点凉，捧一杯热茶刚刚好。',18],
+ dawn:['courtyard','趁露珠还在，来看看今早开的花。',10],
+ play:['swing','今天想荡高一点，看看屋顶那边。',17],
+ tea:['tea','给你留了一杯，陪我坐坐吧。',16],
+ sunset:['lake','晚霞落到水里了，再看一会儿吧。',13],
+ dusk:['lantern','天黑了，先给回家的路点盏灯。',10],
+ home:['cottage','窗灯亮了，今晚就慢慢走回去吧。',12],
+ calm:['lake','想安静一会儿，看看水纹散开。',14]
+};
+export function wishes({energy,weather,period,season,mood,delighted}){
+ if(weather==='rain')return ['rain'];
+ if(energy<45)return ['rest','tea'];
+ const plans=[];
+ if(delighted)plans.push('gift');
+ if(season==='winter')plans.push('warm');
+ if(mood<70)plans.push('calm');
+ if(period==='day')plans.push(mood>=76?'play':'tea');
+ else if(period==='night')plans.push('dusk','home');
+ else plans.push(period);
+ return plans;
+}
+export function thought(id){return Object.hasOwn(habits,id)?habits[id][1]:'';}
+
 // Prefer nearby activities without confining Violet to the nearest landmark.
 export function chooseActivity(places,actor,state,recent=[],random=Math.random){
  const {period,weather,energy,mood,season}=state;
  const tired=energy<45,rain=weather==='rain';
+ if(rain&&!tired)return places.find(p=>p.id==='pavilion')||places.find(p=>p.id==='cottage')||places[0];
  const pool=places.filter(p=>p.id!==recent[0]&&
   (!(rain||tired)||['pavilion','cottage','tea'].includes(p.id))&&
   (!tired||p.seat));
@@ -22,7 +51,7 @@ export function chooseActivity(places,actor,state,recent=[],random=Math.random){
   const distance=Math.hypot(actor.x-p.dock[0],actor.z-p.dock[2]);
   const rank=preference[period].indexOf(p.id);
   let score=rank<0?1:5-rank;
-  if(rain&&p.id==='pavilion')score+=12;
+
   if(mood>=75&&p.id==='swing')score+=3;
   if(mood<70&&p.id==='tea')score+=4;
   if(season==='spring'&&p.id==='courtyard')score+=2;
@@ -39,22 +68,32 @@ export function createDailyLife(storage,{random=Math.random,now=Date.now}={}){
   const saved=JSON.parse(storage?.getItem(key));
   if(Array.isArray(saved))entries=saved.filter(e=>e&&Object.hasOwn(actions,e.id)&&Object.hasOwn(periods,e.period)&&Number.isFinite(new Date(e.at).getTime())).slice(0,40);
  }catch{}
- const recent=entries.filter(e=>e.source==='自主'&&Object.hasOwn(actions,e.id)&&!['walk','flowers','sleeve','view'].includes(e.id)).slice(0,3).map(e=>e.id);
- function record(id,period,source='自主'){
+ const recent=entries.filter(e=>e.source==='自主'&&e.id!=='gift'&&Object.hasOwn(actions,e.id)&&!['walk','flowers','sleeve','view'].includes(e.id)).slice(0,3).map(e=>e.id);
+ function record(id,period,source='自主',habit){
   if(!Object.hasOwn(actions,id))return;
   const at=now();
   if(entries[0]?.id===id&&entries[0].source===source&&at-entries[0].at<60000)return;
-  entries.unshift({id,at,period,source});entries.length=Math.min(40,entries.length);revision++;
+  entries.unshift({id,at,period,source,habit});entries.length=Math.min(40,entries.length);revision++;
   try{storage?.setItem(key,JSON.stringify(entries));}catch{}
  }
- function arrive(id,period,source){
-  record(id,period,source);
+ function arrive(id,period,source,habit){
+  record(id,period,source,habit);
   if(source==='自主'){recent.unshift(id);recent.length=Math.min(recent.length,3);}
  }
  function next(dt,places,actor,state){
   remaining-=dt;
   if(remaining>0)return null;
   remaining=32+random()*20;
+  for(const habit of wishes(state)){
+   const plan=habits[habit];
+   if(!plan||entries.some(e=>e.habit===habit&&now()-e.at<600000))continue;
+   const place=places.find(p=>p.id===plan[0]);
+   if(place&&(place.id!==recent[0]||habit==='rain'))return {...place,habit,stay:plan[2]};
+  }
+  if(state.weather==='rain'&&state.energy>=45&&recent[0]==='pavilion'){
+   const shelter=places.find(p=>p.id==='cottage');
+   if(shelter)return shelter;
+  }
   return chooseActivity(places,actor,state,recent,random);
  }
  let rendered=-1;
@@ -71,7 +110,7 @@ export function createDailyLife(storage,{random=Math.random,now=Date.now}={}){
    const date=new Date(e.at);
    time.dateTime=date.toISOString();
    time.textContent=date.toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-   text.textContent=actions[e.id];
+   text.textContent=actions[e.id]+(thought(e.habit)?'。「'+thought(e.habit)+'」':'');
    const note=document.createElement('small');
    note.textContent=periods[e.period]+' · '+e.source;
    row.append(time,text,note);list.append(row);

@@ -21,3 +21,24 @@ life.record('walk','day');
 assert.equal(JSON.parse(data).length,40);
 assert.equal(JSON.parse(data)[1].id,'flowers');
 console.log('Daily life OK');
+
+const fresh={...state,energy:90};
+for(const [extra,habit] of [
+ [{period:'dawn'},'dawn'],[{weather:'rain'},'rain'],[{period:'sunset'},'sunset'],
+ [{period:'night'},'dusk'],[{season:'winter'},'warm'],[{delighted:true},'gift'],
+ [{mood:64},'calm'],[{},'play']
+]){
+ const routine=createDailyLife(null,opts);
+ const plan=routine.next(20,places,actor,{...fresh,...extra});
+ assert.equal(plan.habit,habit);
+ routine.arrive(plan.id,extra.period||'day','自主',habit);
+ assert.notEqual(routine.next(60,places,actor,{...fresh,...extra}).habit,habit);
+}
+const {createCompanionProgress}=await import('../companion-progress.js');
+const progress=createCompanionProgress(null);
+progress.receiveFlower();
+assert.equal(progress.snapshot().moodName,'满心欢喜');
+assert.equal(progress.snapshot().bond,0);
+for(let i=0;i<401;i++)progress.update(.25,{});
+assert.equal(progress.snapshot().delighted,false);
+console.log('Habits and gift mood OK');

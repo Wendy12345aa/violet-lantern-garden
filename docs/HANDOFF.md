@@ -300,3 +300,8 @@ app.js 的 positionPrompt 将互动按钮投影到角色身侧，避让气泡和
 - app.js 和 index.html 的「采花」会切换成「送给紫灯」。一次拿一朵，进屋也可送。手记显示瓶花数量。violet-bouquet-v1 在本浏览器保存手持花色及最新七朵，未接入云端，不增加亲密度。
 - flower-meadow.js 按花根取最近花，桌面范围 1.6、手机 2。采后 30 秒内恢复，刷新重置野花。wildlife.js 采花时惊蝶、聚萤，沿用季节和天气限制。cottage-room.js 的书桌青瓷瓶替换原固定花束。
 - 本地浏览器已验证采送、刷新后手记数量、进屋见花。node tests/bouquet.test.mjs 检查两种密度和地块复用；home、garden-features 测试通过。未实测手机。发布状态以 GitHub Pages 为准。
+
+## 第二阶段 · 心情与生活习惯 habits
+- daily-life.js 按天气、体力、收花、季节、心情与时段安排活动。同一习惯记入日常后十分钟内不重复专属安排，普通游园仍可选同一地点。抵达后才记日志，手动操作可以打断。
+- companion-progress.js 收花后有 100 秒游戏时间的欢喜状态，不叠加亲密度。心情和体力沿用原存档，短期欢喜刷新后结束。app.js 仅在自主漫步调整步速，手记显示当前感受。夜间回家只点窗灯，不强制进屋。
+- 本地验证 daily-life、companion-life、companion 和 app.js 语法，未逐项实机观察。没有新增远程请求。
