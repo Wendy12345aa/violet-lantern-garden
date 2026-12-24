@@ -1,4 +1,4 @@
-export function mountChat(endpoint,getContext,onOpen,onNotice,onReply){
+export function mountChat(endpoint,getContext,onOpen,onNotice,onReply,keeps){
  const el=id=>document.getElementById('chat-'+id);
  const panel=el('panel'),toggle=el('toggle'),input=el('input'),send=el('send'),log=el('log'),status=el('status');
  const history=[],ideas=el('ideas');
@@ -33,7 +33,7 @@ export function mountChat(endpoint,getContext,onOpen,onNotice,onReply){
  function open(value){
   panel.hidden=!value;toggle.setAttribute('aria-expanded',String(value));
   document.body.classList.toggle('chat-open',value);
-  if(value){onOpen();if(!history.length)suggest();if(!log.childElementCount)bubble('我在呢。今天想聊些什么？');log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});}
+  if(value){onOpen();if(!history.length)suggest();if(!log.childElementCount)bubble(keeps.greeting()||'我在呢。点「记忆」看看我会记住什么吧。');log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});}
   else toggle.focus({preventScroll:true});
  }
  toggle.onclick=()=>open(panel.hidden);el('close').onclick=()=>open(false);
@@ -49,13 +49,21 @@ export function mountChat(endpoint,getContext,onOpen,onNotice,onReply){
  };
  el('form').onsubmit=async e=>{
   e.preventDefault();const message=input.value.trim();
-  if(!message||pending||composing||Date.now()<until)return;
+  if(!message||pending||composing)return;
+  const context=getContext();
+  const remembered=keeps.local(message,context);
+  if(remembered){
+   onNotice?.();bubble(message,true);input.value='';bubble(remembered);onReply?.(remembered);
+   status.textContent=keeps.persistent?'':'暂时无法保存到本机。';
+   suggest();return;
+  }
+  if(Date.now()<until)return;
   const controller=new AbortController();pending=controller;until=Date.now()+8000;
   onNotice?.();const mine=bubble(message,true);input.value='';input.readOnly=true;syncIdeas();status.textContent='紫灯正在回信…';update();
   const timeout=setTimeout(()=>controller.abort(),28000);
   try{
    const response=await fetch(new URL('/chat',endpoint),{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,cache:'no-store',
-    body:JSON.stringify({message,history,context:getContext()})});
+    body:JSON.stringify({message:keeps.enrich(message,context),history,context})});
    const data=await response.json();if(pending!==controller)return;
    if(response.status===429){
     if(data.retryAfter)until=Date.now()+data.retryAfter*1000;
@@ -73,5 +81,5 @@ export function mountChat(endpoint,getContext,onOpen,onNotice,onReply){
    clearTimeout(timeout);if(pending===controller){pending=null;input.readOnly=false;syncIdeas();update();}
   }
  };
- return {get open(){return !panel.hidden;}};
+ return {forget(){history.length=0;pending?.abort();pending=null;input.readOnly=false;status.textContent='';suggest();update();},get open(){return !panel.hidden;}};
 }
