@@ -1,3 +1,4 @@
+import {palettes} from './herbarium.js';
 import {meadowScale} from './garden-plan.js?rev=home';
 import * as T from './three.module.js';
 
@@ -52,10 +53,10 @@ export function createFlowerMeadow(scene,{mobile=false}={}){
       return mix(vec3(1.),mix(vec3(.66,.75,.89),vec3(1.13,1.06,.98),smoothstep(-1.55,1.12,cloud)),uSunStrength);
     }`;
   const seasons={
-    spring:{palette:['#eab7d1','#caa7df','#eccee2','#f6e4ec','#bfa5e2','#dabeea'],ground:'#70866a',top:'#a5b4d8',horizon:'#eed7dd',low:'#d1bdd9',growth:1},
-    summer:{palette:['#fff4cb','#f2cf64','#fff9eb','#eedc8a','#f5e7b2','#ffffff'],ground:'#4d784d',top:'#79afd6',horizon:'#d2e8dc',low:'#b4cdb4',growth:1.15},
-    autumn:{palette:['#d8944d','#edbf65','#b9714d','#e4ae76','#f0d2a0','#dba56c'],ground:'#8a7454',top:'#a7a4ba',horizon:'#eed3ad',low:'#c7b092',growth:.82},
-    winter:{palette:['#869bce','#a094cd','#758cb9','#ad9bd5','#8cadd1','#b2a4d7'],ground:'#c4d2e2',top:'#8c9fbf',horizon:'#d8e0ec',low:'#c1cfdf',growth:.44}
+    spring:{palette:palettes.spring,ground:'#70866a',top:'#a5b4d8',horizon:'#eed7dd',low:'#d1bdd9',growth:1},
+    summer:{palette:palettes.summer,ground:'#4d784d',top:'#79afd6',horizon:'#d2e8dc',low:'#b4cdb4',growth:1.15},
+    autumn:{palette:palettes.autumn,ground:'#8a7454',top:'#a7a4ba',horizon:'#eed3ad',low:'#c7b092',growth:.82},
+    winter:{palette:palettes.winter,ground:'#c4d2e2',top:'#8c9fbf',horizon:'#d8e0ec',low:'#c1cfdf',growth:.44}
   };
   let season='spring',isNight=false,timeOfDay='day';const growth={value:1},farA={value:new T.Color()},farB={value:new T.Color()};
   const radius=mobile?2:3,count=mobile?112:256,tileCount=(radius*2+1)**2,time={value:0},petXZ={value:new T.Vector2()},wind={value:1},palette=['#baa5e0','#a58ad1','#d3a5ce','#edc4d4','#f3e9df','#dbc7ef'].map(c=>new T.Color(c));

@@ -1,3 +1,4 @@
+import {collection,flowerName,drawBook} from './herbarium.js';
 import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
@@ -24,7 +25,7 @@ import {createPhotoCapture,photoFilename} from './photo-mode.js';
 import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=roundjaw';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
-import {createFlowerMeadow} from './flower-meadow.js?rev=blooms';
+import {createFlowerMeadow} from './flower-meadow.js?rev=book';
 import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=close';
 import {createRestPose} from './rest-pose.js?rev=home';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=home';
@@ -34,42 +35,47 @@ import {createConversationPose,replyChoices} from './conversation.js?rev=soft-tu
 import {createDialogue} from './companion-dialogue.js?rev=relationship-context';
 import {DIALOGUE_ENDPOINT} from './dialogue-config.js?rev=gemini-connected';
 const $=id=>document.getElementById(id);let renderer,photoMode=false;
-const flowerButton=$('pick-flower'),flowerKey='violet-bouquet-v1';
-const gifts={hand:null,vase:[]};
-const validPetal=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c);
-try{
- const saved=JSON.parse(localStorage.getItem(flowerKey));
- if(validPetal(saved?.hand))gifts.hand=saved.hand;
- if(Array.isArray(saved?.vase))gifts.vase=saved.vase.filter(validPetal).slice(-7);
-}catch{}
+const flowerButton=$('pick-flower'),bagButton=$('bag-open');
+let bagStorage;
+try{bagStorage=localStorage;}catch{}
+const gifts=collection(bagStorage);
 function displayGifts(){
- $('flower-action').textContent=gifts.hand?'送给紫灯':'采花';
- flowerButton.style.setProperty('--petal',gifts.hand||'#ffe4aa');
- $('vase-note').textContent=(gifts.hand?'手里有一朵花，点「送给紫灯」就能送出。':'')+
-  (gifts.vase.length?'书桌上的青瓷瓶里有 '+gifts.vase.length+' 朵花，保留最近送出的七朵。':'走进花丛，点「采花」再送给紫灯。她会把花插在书桌上。');
+ $('bag-count').textContent=gifts.total?String(gifts.total):'';
+ $('vase-note').textContent=(gifts.vase.length?'青瓷瓶里有 '+gifts.vase.map(flowerName).join('、')+'。只保留最近七朵。':'送给紫灯的花会插在听风居书桌上。')+
+  (gifts.saved?'':' 存储不可用，当前改动仅本次游玩有效。');
+ drawBook(gifts,giveFlower);
 }
 displayGifts();
-let nextPick=0;
-flowerButton.onclick=()=>{
- if(flowerButton.hidden||t<nextPick)return;
- if(gifts.hand){
-  gifts.vase=[...gifts.vase.slice(-6),gifts.hand];gifts.hand=null;
+function giveFlower(color){
+ if(!rigReady||selectedModel!=='rigged'||visit||seatingActive||chat.open||photoMode){
+  $('bag-help').textContent='等紫灯忙完，再把花送给她吧。';return;
+ }
+ if(!gifts.give(color))return;
+ $('journal').close();
+ showControls(false);
   room?.arrange(gifts.vase);
   progress.receiveFlower();dailyLife.record('gift',period,'手动');
   companionState=progress.snapshot();
   const thanks=['这朵送给我呀？我把它插在书桌上了。','正好，给瓶里的花添个伴。','今晚读书，抬眼就能看见你送的花了。'];
   showSpeech(thanks[gifts.vase.length===1?0:1+Math.floor(Math.random()*2)],{offerReplies:false});
- }else{
-  if(inside)return;
-  const bloom=flowers.pick(pet.position);
-  if(!bloom){showSpeech('这里够不到花，再往花丛里走几步吧。',{offerReplies:false,pause:false});return;}
-  gifts.hand=bloom.color;wildlife.stir(bloom,t);
-  showSpeech('这朵开得正好。',{offerReplies:false});
- }
- nextPick=t+.55;
  displayGifts();
- try{localStorage.setItem(flowerKey,JSON.stringify(gifts));}
- catch{$('vase-note').textContent+=' 当前仅本次游玩有效。';}
+}
+let nextPick=0;
+flowerButton.onclick=()=>{
+ if(flowerButton.hidden||inside||t<nextPick)return;
+ const bloom=flowers.pick(pet.position);
+ if(!bloom){showSpeech('这里够不到花，再往花丛里走几步吧。',{offerReplies:false,pause:false});return;}
+ nextPick=t+.55;
+ const first=gifts.pick(bloom.color);
+ wildlife.stir(bloom,t);
+ flowerButton.style.setProperty('--petal',bloom.color);
+ displayGifts();
+ showSpeech((first?'花笺里添了一朵':'又采到一朵')+flowerName(bloom.color)+'。',{offerReplies:false});
+};
+bagButton.onclick=()=>{
+ $('flower-book').open=true;
+ $('journal-open').onclick();
+ $('journal').scrollTop=0;
 };
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
 let musicEnabled=false,musicBusy=false,musicWanted=true;
@@ -169,7 +175,7 @@ $('goal-title').onclick=()=>{const open=$('invitation-detail').hidden;$('invitat
 $('invitation-later').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').focus();};
 $('hud-expand').onclick=()=>{setCompanionCollapsed(false);$('hud-collapse').focus();};
 try{setCompanionCollapsed(localStorage.getItem('violet-hud-collapsed')==='true',{persist:false});}catch{}
-$('journal-quick').onclick=()=>$('journal-open').onclick();
+$('journal-quick').onclick=()=>{$('flower-book').open=false;$('journal-open').onclick();$('journal').scrollTop=0;};
 
 function renderJourneyHUD(state){
  $('hud-stage').textContent=state.stage;$('hud-bond').textContent='亲密 '+state.bond+' / '+(state.next?.at||100);$('hud-bond').title=state.next?'当前亲密度 '+state.bond+'，达到 '+state.next.at+' 解锁「'+state.next.name+'」':'当前亲密度 '+state.bond+'，已达最高关系阶段';$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
@@ -453,7 +459,8 @@ function updateVisit(dt,moving){
   visit.logged=true;
  }
  const nearby=inside?null:nearbyPlace(GARDEN_PLACES,pet.position),active=visit?.stage==='interact';
- flowerButton.hidden=!rigReady||selectedModel!=='rigged'||!!visit||seatingActive||chat.open||photoMode||$('journal').open||!controlsPanel.hidden||(inside&&!gifts.hand);
+ flowerButton.hidden=!rigReady||selectedModel!=='rigged'||!!visit||seatingActive||chat.open||photoMode||$('journal').open||!controlsPanel.hidden||inside;
+ bagButton.hidden=!rigReady||selectedModel!=='rigged'||chat.open||photoMode||!controlsPanel.hidden;
  const prompt=$('interact'),label=$('interact-label');
  const available=rigReady&&selectedModel==='rigged'&&(inside||active||!!nearby);
  prompt.disabled=!available;
