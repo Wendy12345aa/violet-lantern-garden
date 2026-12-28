@@ -88,7 +88,7 @@ export function keepsakes(storage,now=Date.now){
   const el=id=>document.getElementById(id),list=el('keepsake-list');
   list.replaceChildren();
   el('remember-on').checked=enabled;
-  el('keepsake-title').textContent='紫灯的私藏 · '+cards.length+' 段回忆';
+  el('keepsake-title').textContent=cards.length+' 段回忆';
   el('keepsake-state').textContent=!persistent?'无法保存，当前改动仅本次有效。':enabled?'':'记忆已暂停，不再新增或引用。';
   function row(label,line,remove){
    const li=document.createElement('li'),title=document.createElement('strong'),note=document.createElement('span'),btn=document.createElement('button');

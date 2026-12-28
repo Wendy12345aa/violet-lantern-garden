@@ -1,0 +1,61 @@
+#journal[open]{
+ --ink:#503644;--thread:#d7af78;
+ display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;
+ width:min(942px,95vw);height:min(738px,94dvh);max-height:94dvh;max-width:96vw;
+ padding:7px 13px 0;box-sizing:border-box;overflow:hidden;
+ border:2px solid #462c44;border-radius:12px 16px 16px 12px;
+ background:linear-gradient(90deg,#67455c,#482d46 49%,#392138 50%,#56374f 51%,#6b485f);
+ box-shadow:inset 0 0 0 2px #bb916c,inset 0 0 0 5px #59384d,0 6px #392138,0 18px 70px #160b21a6;
+ color:var(--ink);font:15px/1.75 'Songti SC','SimSun',serif
+}
+#journal[open] .journal-head{position:static;background:none;border:0;padding:5px 10px;color:#ffe6bd}
+#journal[open] h2{margin:0;font:600 19px/1.6 serif;letter-spacing:.18em;color:#ffe6bd}
+#journal[open] h2:before{content:'❀';color:#ecc8bc}
+#journal[open] :is(#turns,.older,#book-marks) button,#journal[open] #journal-close{
+ color:#ffe8d0!important;background:none!important;border:0!important;box-shadow:none;border-radius:0;padding:6px 12px;min-height:34px;font:600 14px serif
+}
+#journal #book-marks{display:flex;justify-content:center;gap:5px}
+#journal[open] #book-marks button{background:#795868!important;border-radius:6px 6px 0 0;letter-spacing:.1em}
+#journal[open] #book-marks button[aria-current=page]{background:#f8e8cf!important;color:#60384d!important}
+#journal #spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);perspective:1300px;box-shadow:0 2px #b79b82,0 4px #f6e5ca,0 6px #b79b82}
+#journal[open] [hidden]{display:none!important}
+#journal .leaf{
+ position:relative;display:flex;flex-direction:column;min-height:0;
+ padding:22px clamp(18px,3vw,38px) 16px;border-radius:5px 16px 5px 4px;
+ background:linear-gradient(90deg,#98724955,transparent 8%,transparent 98%,#bb855127),radial-gradient(ellipse at top right,#efd6d1,transparent 40%),#fff7e6
+}
+#journal .leaf:nth-child(odd){border-radius:16px 4px 4px 5px;background:linear-gradient(270deg,#79523277,#cbb49442 3%,transparent 11%),radial-gradient(ellipse at top left,#ece2d1,transparent 40%),#fff8e9}
+#journal .leaf>h3{margin:0 0 12px;color:#613d51;font:600 21px/1.8 serif;letter-spacing:.1em;border-bottom:1px solid #ba965c88}
+#journal .leaf>h3:after{content:'❧';float:right;color:#ab735c;font:28px/1.3 serif}
+#journal .leaf-body{overflow:auto;min-height:0;scrollbar-width:thin;overscroll-behavior:contain;padding:0 5px 12px;flex:1;background:repeating-linear-gradient(transparent 0 29px,#b9956a1a 29px 30px)}
+#journal[open] :is(#life-diary,#keepsake-book,#flower-book,.relationship-details){display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent}
+#journal[open] #life-log,#journal[open] #memory-list,#journal[open] #keepsake-list{margin:10px 0;padding:0;max-height:none;overflow:visible}
+#journal[open] :is(#life-log,#memory-list,#keepsake-list) li{background:transparent;border:0;border-bottom:1px dashed #b6927766;border-radius:0;padding:10px 2px;box-shadow:none;margin:0;line-height:1.7;color:#503644}
+#journal[open] :is(#life-log,#memory-list,#keepsake-list) li:before{display:none}
+#journal[open] #life-log li span{font:15px/1.7 serif;color:#533449}
+#journal[open] :is(#life-now,#life-feeling,#keepsake-title,#bag-summary){font:600 14px/1.7 serif;color:#75485a;margin:4px 0}
+#journal :is(#turns,.older){display:flex;align-items:center;justify-content:space-between;padding:6px;color:#ffe2b6;font:14px Georgia,serif}
+#journal #turns{padding-top:9px}
+#journal[open] .older,#journal[open] .older button{color:#75485a!important}
+#journal[open] button:disabled{opacity:.42}
+#journal[open] button:focus-visible{outline:2px solid #bc8f57;outline-offset:-2px}
+#journal[open] #flower-pages section{margin:8px 0}
+@media(max-width:760px){
+ #journal[open]{padding:5px 7px 0}
+ #journal #spread{grid-template-columns:minmax(0,1fr)}
+ #journal[open] #book-marks{gap:2px}
+ #journal[open] #book-marks button{flex:1;padding:5px 0;font-size:13px;letter-spacing:0}
+ #journal[open] .leaf{padding:14px 16px 8px}
+ #journal .leaf>h3{font-size:19px;margin-bottom:7px}
+}
+@media(max-height:480px){#journal[open] .journal-head{position:absolute;right:8px;top:4px}#journal .journal-head h2{display:none}#journal #book-marks{padding-right:60px}#journal[open] .leaf{padding:6px 15px}#journal[open] .leaf>h3{font-size:16px;margin:0}}
+#journal .leaf:after{content:"";pointer-events:none;position:absolute;right:0;bottom:0;width:min(39%,170px);aspect-ratio:18/19;background:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20180%20190%22%3E%0A%3Cdefs%3E%3Cg%20id%3D%22bud%22%20fill%3D%22%23965779%22%3E%0A%3Cpath%20id%3D%22p%22%20d%3D%22M0%200Q-14-9-5-17Q-2-19%200-16Q3-20%206-16Q12-8%200%200%22%2F%3E%0A%3Cuse%20href%3D%22%23p%22%20transform%3D%22rotate(72)%22%2F%3E%3Cuse%20href%3D%22%23p%22%20transform%3D%22rotate(144)%22%2F%3E%3Cuse%20href%3D%22%23p%22%20transform%3D%22rotate(216)%22%2F%3E%3Cuse%20href%3D%22%23p%22%20transform%3D%22rotate(288)%22%2F%3E%3Ccircle%20r%3D%223.5%22%20fill%3D%22%23bc802d%22%2F%3E%3C%2Fg%3E%3C%2Fdefs%3E%0A%3Cpath%20d%3D%22M172%20192Q110%20132%20101%2038M144%20158Q106%20121%2039%20123M112%2098Q109%2080%20142%2052M90%20126Q75%20116%2070%2092%22%20fill%3D%22none%22%20stroke%3D%22%236d7953%22%20stroke-width%3D%222%22%2F%3E%0A%3Cpath%20fill%3D%22%2379825e%22%20d%3D%22M140%20154Q123%20115%20155%2088Q156%20125%20140%20154M120%20139Q90%20160%2051%20145Q72%20130%20120%20139M111%2099Q81%2073%2083%2043Q105%2061%20111%2099M141%20155Q121%20163%20101%20160Q118%20179%20141%20155M111%2091Q142%2088%20141%2064Z%22%2F%3E%0A%3Cuse%20href%3D%22%23bud%22%20transform%3D%22translate(100%2037)%20rotate(12)%22%2F%3E%3Cuse%20href%3D%22%23bud%22%20transform%3D%22translate(45%20122)%20rotate(51)%20scale(1.3)%22%2F%3E%3Cuse%20href%3D%22%23bud%22%20transform%3D%22translate(142%2051)%20scale(.68)%22%2F%3E%3Cuse%20href%3D%22%23bud%22%20transform%3D%22translate(68%2089)%20rotate(-8)%20scale(.8)%22%2F%3E%0A%3C%2Fsvg%3E%0D%0A') bottom right/contain no-repeat;opacity:.14}
+#journal .leaf-body{position:relative;z-index:1}
+#journal .book-settings summary{cursor:pointer;font:14px/2 serif;color:#6f475b}
+#journal #keepsake-list:empty:after{content:"送一朵花给紫灯，或陪她去湖边看晚霞。";font-size:15px;line-height:2}
+#journal .book-settings{border-top:1px dashed #b6927766;padding-top:6px}
+#journal[open] #keepsake-list li{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+#journal[open] #keepsake-list li button{white-space:nowrap;color:#855567!important}
+#journal[open] #keepsake-list li span{grid-column:1/-1;line-height:1.9}
+#journal[open] #keepsake-list li strong{font:600 13px/1.6 serif}
+#journal .leaf:nth-child(odd):after{left:0;right:auto;transform:scaleX(-1)}

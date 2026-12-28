@@ -1,4 +1,5 @@
-import {keepsakes} from './keepsakes.js';
+import {bindBook} from './journal-book.js';
+import {keepsakes} from './keepsakes.js?rev=ink';
 import {collection,flowerName,drawBook} from './herbarium.js';
 import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
@@ -74,11 +75,7 @@ flowerButton.onclick=()=>{
  displayGifts();
  showSpeech((first?'花笺里添了一朵':'又采到一朵')+flowerName(bloom.color)+'。',{offerReplies:false});
 };
-bagButton.onclick=()=>{
- $('flower-book').open=true;
- $('journal-open').onclick();
- $('journal').scrollTop=0;
-};
+bagButton.onclick=()=>openBook('bag');
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
 let musicEnabled=false,musicBusy=false,musicWanted=true;
 const music=createSeasonMusic({onChange:on=>{musicEnabled=on;$('music-toggle').setAttribute('aria-pressed',String(on));$('music-toggle').textContent=on?'背景音乐':musicWanted?'音乐待播放':'背景音乐';}});
@@ -173,7 +170,12 @@ function renderJournal(state=progress.snapshot()){
   const text=document.createElement('div'),title=document.createElement('strong'),caption=document.createElement('p'),date=document.createElement('time');title.textContent=entry.title;caption.textContent=entry.text;date.dateTime=new Date(entry.at).toISOString();date.textContent=new Date(entry.at).toLocaleDateString();text.append(title,caption,date);item.append(text);$('memory-list').append(item);
  }}
 }
-$('journal-open').onclick=()=>{refreshKeeps();renderJournal();$('journal-open').textContent='同行手记';$('journal').showModal();keys.clear();};
+const book=bindBook($('journal'));
+function openBook(section='life'){
+ refreshKeeps();renderJournal();$('journal-open').textContent='同行手记';
+ $('journal').showModal();keys.clear();book.open(section);
+}
+$('journal-open').onclick=()=>openBook();
 $('journal-close').onclick=()=>$('journal').close();
 function setCompanionCollapsed(collapsed,{persist=true}={}){
  $('companion-hud').hidden=collapsed;$('hud-expand').hidden=!collapsed;$('hud-expand').setAttribute('aria-expanded',String(!collapsed));
@@ -184,14 +186,14 @@ $('goal-title').onclick=()=>{const open=$('invitation-detail').hidden;$('invitat
 $('invitation-later').onclick=()=>{setCompanionCollapsed(true);$('hud-expand').focus();};
 $('hud-expand').onclick=()=>{setCompanionCollapsed(false);$('hud-collapse').focus();};
 try{setCompanionCollapsed(localStorage.getItem('violet-hud-collapsed')==='true',{persist:false});}catch{}
-$('journal-quick').onclick=()=>{$('flower-book').open=false;$('journal-open').onclick();$('journal').scrollTop=0;};
+$('journal-quick').onclick=()=>openBook();
 
 function renderJourneyHUD(state){
  $('hud-stage').textContent=state.stage;$('hud-bond').textContent='亲密 '+state.bond+' / '+(state.next?.at||100);$('hud-bond').title=state.next?'当前亲密度 '+state.bond+'，达到 '+state.next.at+' 解锁「'+state.next.name+'」':'当前亲密度 '+state.bond+'，已达最高关系阶段';$('hud-bond-bar').max=state.next?.at||100;$('hud-bond-bar').value=state.bond;
  currentGoal=currentJourneyGoal(state,sceneContext());if(previousInvitation!==currentGoal.id){previousInvitation=currentGoal.id;acceptedInvitation=null;$('invitation-detail').hidden=true;$('goal-title').setAttribute('aria-expanded','false');}$('goal-title').textContent=invitationText(currentGoal);$('goal-detail').textContent=currentGoal.detail;$('goal-detail').hidden=acceptedInvitation!==currentGoal.id;$('goal-reward').textContent=currentGoal.reward;$('goal-start').textContent=currentGoal.action==='journal'?'翻翻手记':currentGoal.action==='photo'?'好，拍一张':currentGoal.action==='quiet'?'好，陪你一会儿':'好，一起去';
 }
 $('goal-start').onclick=()=>{
- if(!rigReady)return;acceptedInvitation=currentGoal?.id;$('goal-detail').hidden=false;$('invitation-detail').hidden=false;$('goal-title').setAttribute('aria-expanded','true');const action=currentGoal?.action;if(action==='photo'){setPhotoMode(true);return;}if(action==='journal'){$('journal-open').onclick();return;}if(action==='quiet'){startQuiet();return;}
+ if(!rigReady)return;acceptedInvitation=currentGoal?.id;$('goal-detail').hidden=false;$('invitation-detail').hidden=false;$('goal-title').setAttribute('aria-expanded','true');const action=currentGoal?.action;if(action==='photo'){setPhotoMode(true);return;}if(action==='journal'){openBook('memories');return;}if(action==='quiet'){startQuiet();return;}
  if(action==='walk'){cancelVisit();naturalPauses.cancel(t);quietUntil=0;gesture=null;roam=true;toggle('roam',true);runMode=false;toggle('run',false);nextRoam=0;keys.clear();showSpeech('好，我们沿着花海走走。',{offerReplies:false,pause:false});return;}
  cancelVisit();requestVisit(action||'pavilion');
 };
@@ -337,13 +339,7 @@ const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>{
  conversationPose?.trigger(t);expressions?.speak(t,line);
  if(!visit&&!gesture)speechPauseUntil=t+3.2;
 },keeps);
-$('chat-memory').onclick=()=>{
- $('chat-close').click();
- $('flower-book').open=false;
- $('keepsake-book').open=true;
- $('journal-open').onclick();
- $('journal').scrollTop=0;
-};
+$('chat-memory').onclick=()=>{$('chat-close').click();openBook('keeps');};
 const quickItems=$('quick-items'),quickFold=$('quick-fold');
 for(const [id,label] of [['season','季节'],['night','时段'],['weather','天气']]){
  const source=$(id),wrap=document.createElement('label'),select=source.cloneNode(true);
