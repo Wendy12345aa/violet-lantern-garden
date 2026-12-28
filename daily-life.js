@@ -1,6 +1,9 @@
 const key='violet-life-log-v1';
 const periods={dawn:'清晨',day:'白昼',sunset:'晚霞',night:'夜晚'};
-const actions={gift:'把你送的花插进青瓷瓶',room:'走进听风居',
+const actions={
+ morning:'起床推开窗，去院里看晨露',garden:'给窗边的花换了水',reading:'泡了一杯茶，在窗下读书',
+ evening:'沿湖边散步看晚霞',lamps:'点起窗灯，等你回来',sleep:'收好书卷，熄灯休息',present:'送给你一朵当季花',
+gift:'把你送的花插进青瓷瓶',room:'走进听风居',
  walk:'沿着花径散步',flowers:'停下来欣赏花丛',sleeve:'整理了衣袖',view:'停下来眺望远山',
  pavilion:'在紫藤亭坐下歇脚',lake:'在月光湖边看水波',lantern:'点亮了树上的灯笼',
  cottage:'点亮了听风居的窗灯',tea:'在小院捧起一杯热茶',swing:'坐上花枝秋千',courtyard:'在庭院里赏花'
@@ -12,6 +15,8 @@ const preference={
 
 // A wish becomes a diary entry only after Violet actually arrives.
 const habits={
+ reading:['tea','读了几页书，正好去院子里喝口茶。',24],
+ sleep:['pavilion','夜深了，想在藤荫里闭目歇一会儿。',38],
  rest:['pavilion','走得有点累了，想在藤荫下歇歇脚。',26],
  rain:['pavilion','亭檐下听雨，像有人在轻轻敲鼓。',21],
  gift:['cottage','我把窗灯点亮了，正好照着你送的花。',10],
@@ -24,13 +29,14 @@ const habits={
  home:['cottage','窗灯亮了，今晚就慢慢走回去吧。',12],
  calm:['lake','想安静一会儿，看看水纹散开。',14]
 };
-export function wishes({energy,weather,period,season,mood,delighted}){
+export function wishes({energy,weather,period,season,mood,delighted,routine}){
  if(weather==='rain')return ['rain'];
  if(energy<45)return ['rest','tea'];
  const plans=[];
  if(delighted)plans.push('gift');
  if(season==='winter')plans.push('warm');
  if(mood<70)plans.push('calm');
+ if(['reading','sleep'].includes(routine))plans.push(routine);
  if(period==='day')plans.push(mood>=76?'play':'tea');
  else if(period==='night')plans.push('dusk','home');
  else plans.push(period);
@@ -69,9 +75,9 @@ export function createDailyLife(storage,{random=Math.random,now=Date.now}={}){
   if(Array.isArray(saved))entries=saved.filter(e=>e&&Object.hasOwn(actions,e.id)&&Object.hasOwn(periods,e.period)&&Number.isFinite(new Date(e.at).getTime())).slice(0,40);
  }catch{}
  const recent=entries.filter(e=>e.source==='自主'&&e.id!=='gift'&&Object.hasOwn(actions,e.id)&&!['walk','flowers','sleeve','view'].includes(e.id)).slice(0,3).map(e=>e.id);
- function record(id,period,source='自主',habit){
+ function record(id,period,source='自主',habit,at=now()){
   if(!Object.hasOwn(actions,id))return;
-  const at=now();
+
   if(entries[0]?.id===id&&entries[0].source===source&&at-entries[0].at<60000)return;
   entries.unshift({id,at,period,source,habit});entries.length=Math.min(40,entries.length);revision++;
   try{storage?.setItem(key,JSON.stringify(entries));}catch{}
