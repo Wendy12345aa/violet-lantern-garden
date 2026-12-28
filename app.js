@@ -23,7 +23,8 @@ import {createAmbientSound} from './ambient-sound.js';
 import {createGardenMemory} from './garden-memory.js?rev=home';
 import {localSceneLines} from './local-dialogue.js';
 import {createGardenWeather} from './garden-weather.js';
-import {createPhotoCapture,photoFilename} from './photo-mode.js';
+import {createPhotoCapture,photoFilename} from './photo-mode.js?rev=studio';
+import {studio} from './studio.js';
 import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.js?rev=roundjaw';
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
@@ -379,7 +380,7 @@ let finishedPlace=null;
 function crossDoor(enter){
  if(inside===enter)return;
  if(enter){
-  room??=createRoom();room.arrange(gifts.vase);
+  room??=createRoom();atelier.attach(room.scene,true);room.arrange(gifts.vase);
   outdoorView={angle,elevation,distance,follow,portrait};
   angle=0;elevation=.24;distance=innerWidth<610?5.7:5.3;follow=true;portrait=false;
   dailyLife.record('room',period,'手动');
@@ -497,8 +498,27 @@ function updateVisit(dt,moving){
  void dialogue.tick(dialogueContext(),{visible:!document.hidden&&!photoMode&&!chat.open&&!visit?.place.line&&!visit?.place.habit&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
 }
 
-const photoCapture=createPhotoCapture(renderer.domElement);
-function setPhotoMode(on){photoMode=on;document.body.classList.toggle('photo-mode',on);$('photo-tools').hidden=!on;keys.clear();if(on){showControls(false);$('companion-speech').hidden=true;$('photo-zoom').value=distance;$('photo-exit').focus();}else{$('photo-open').focus();}}
+const atelier=studio(scene,renderer.domElement);
+const photoCapture=createPhotoCapture(renderer.domElement,atelier.compose);
+let originalView;
+function restoreView(){
+ [angle,elevation,distance]=originalView;
+ $('photo-zoom').value=distance;
+ $('shift-x').value=$('shift-y').value=0;
+}
+function setPhotoMode(on,edit=false){
+ photoMode=on;document.body.classList.toggle('photo-mode',on);keys.clear();
+ $('photo-tools').hidden=!on||edit;$('decor-tools').hidden=!on||!edit;
+ if(on){
+  originalView=[angle,elevation,distance];showControls(false);$('companion-speech').hidden=true;
+  $('photo-status').textContent='';restoreView();atelier.begin(inside,edit);
+  $(edit?'decor-place':'photo-exit').focus();
+ }else{restoreView();atelier.close();$('controls-toggle')?.focus();}
+}
+$('recenter').onclick=restoreView;
+$('decor-open').onclick=()=>setPhotoMode(true,true);
+$('decor-save').onclick=()=>{if(atelier.save())setPhotoMode(false);};
+$('decor-cancel').onclick=()=>setPhotoMode(false);
 $('photo-open').onclick=()=>setPhotoMode(true);$('photo-exit').onclick=()=>setPhotoMode(false);
 $('photo-zoom').oninput=()=>distance=Number($('photo-zoom').value);
 $('photo-save').onclick=async()=>{
@@ -646,6 +666,6 @@ const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,po
 if(follow&&!portrait&&drive&&!blocked)desiredCenter.addScaledVector(heading,drive*.32);
 center.lerp(desiredCenter,1-Math.exp(-dt*(drive?7:4)));
 runPull=T.MathUtils.damp(runPull,moving&&isRunning&&follow&&!portrait&&!reduceMotion.matches ? .10 : 0,3,dt);
-const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
+const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){atelier.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();
