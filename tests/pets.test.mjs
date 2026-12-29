@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict';
+import * as T from '../three.module.js';
+import {animals} from '../meadow-animals.js';
+import {pets,companionPanel} from '../pets.js';
+import {capture,replace} from '../save-data.js';
+import {gardenSegmentClear} from '../navigation.js?rev=plots';
+const data=new Map(),store={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
+let now=Date.now();
+const roster=pets(store,()=>now);
+roster.namePet(1,'柚子');roster.namePet(0,'团团');roster.follow(1);
+assert.equal(roster.active,1);
+assert(roster.care(1,true));assert(!roster.care(1,true));
+roster.care(0,false);roster.care(0,false);assert.equal(roster.list[0].bond,7);
+now+=3600000;assert.equal(roster.level(1),83);
+store.setItem('violet-companion-progress-v1',JSON.stringify({bond:10,memories:[]}));
+const file=capture(store);roster.follow(-1);replace(store,file);
+assert.equal(pets(store).list[1].name,'柚子');
+const team=animals(new T.Scene()),cat=team[1],p=new T.Vector3(-5,0,-7);
+const nodes={};globalThis.document={getElementById:id=>nodes[id]??={options:[{},{},{}]}};
+const care=[];
+const panel=companionPanel(store,team,()=>{},(...args)=>care.push(args));
+assert(cat.follow);
+let bridge=false;
+for(let i=0;i<900;i++){
+ const a=cat.root.position.clone();cat.update(1/30,p);
+ const b=cat.root.position;assert(gardenSegmentClear(a,b));if(b.y>.14)bridge=true;
+}
+assert(bridge);assert(cat.root.position.distanceTo(p)<1.1);
+assert(panel.auto(41,p).includes('柚子'));assert.equal(care.length,1);
+assert.equal(panel.auto(1,p),'');
+console.log('Adoption, care, saves, following over bridge and autonomous care OK');

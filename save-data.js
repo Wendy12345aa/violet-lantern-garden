@@ -6,7 +6,7 @@ const settings={
 };
 for(const suffix of ['dialogue-enabled','hud-collapsed','meadow-night'])settings['violet-'+suffix]=['true','false'];
 const progress='violet-companion-progress-v1';
-const keys=[progress,'violet-personality-v1','violet-bouquet-v1','violet-garden-memory-v1','violet-keepsakes-v1','violet-letters-v1','violet-life-log-v1','violet-rhythm-v1','violet-wardrobe-v1','violet.furnish.v1',...Object.keys(settings)];
+const keys=[progress,'violet-pets-v1','violet-personality-v1','violet-bouquet-v1','violet-garden-memory-v1','violet-keepsakes-v1','violet-letters-v1','violet-life-log-v1','violet-rhythm-v1','violet-wardrobe-v1','violet.furnish.v1',...Object.keys(settings)];
 function check(ok){if(!ok)throw Error('文件格式或存档内容无效，未导入');}
 export function parseSave(raw){
  check(typeof raw==='string'&&raw.length<=6000000);

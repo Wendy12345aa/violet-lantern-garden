@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {animals} from './meadow-animals.js';
+import {animals} from './meadow-animals.js?rev=pets';
 const tau=Math.PI*2;
 const seasons={
  spring:['樱吹雪',0xffb7c9,.068,.043,.54],

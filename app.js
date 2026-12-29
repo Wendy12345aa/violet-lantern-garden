@@ -1,6 +1,6 @@
 import {bindBook} from './journal-book.js?rev=inner';
 import {personality,bindInnerBook} from './violet-life.js';
-import {mountSaves} from './save-panel.js?rev=inner';
+import {mountSaves} from './save-panel.js?rev=pets';
 import {bindBonds} from './bonds.js';
 import {keepsakes} from './keepsakes.js?rev=inner';
 import {rhythm,schedule} from './rhythm.js';
@@ -13,9 +13,10 @@ import {attachSilk} from './silk-motion.js';
 let silkMotion;
 import {shadeViolet} from './violet-shading.js?rev=silk';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
-import {createDailyLife,thought,wishes} from './daily-life.js?rev=inner';
+import {createDailyLife,thought,wishes} from './daily-life.js?rev=pets';
 import {createHome} from './garden-home.js?rev=close';
-import {nature} from './nature.js';
+import {nature} from './nature.js?rev=pets';
+import {companionPanel} from './pets.js';
 import {createWildlife} from './wildlife.js?rev=blooms';
 import {createTrails} from './garden-trails.js?rev=silk';
 import {deckHeight} from './garden-plan.js?rev=home';
@@ -459,7 +460,7 @@ function crossDoor(enter){
  }else{
   ({angle,elevation,distance,follow,portrait}=outdoorView);
  }
- inside=enter;
+ inside=enter;$('pet-open').hidden=enter;
  finishedPlace=enter?null:GARDEN_PLACES.find(p=>p.id==='cottage');
  const destination=inside?room.scene:scene;
  destination.add(pet,ring);
@@ -599,6 +600,14 @@ function fitOutfit(){
  camera.lookAt(fittingTarget);
  camera.translateY(-d*Math.tan(camera.fov*Math.PI/360)*reserved);
 }
+const pets=companionPanel(dialogueStorage,outdoors.friends,subject=>{
+ viewSubject=subject;angle=subject.rotation.y+.28;elevation=.19;distance=2.85;
+},(action,kind,auto)=>{
+ dailyLife.record(action,period,auto?'自主':'手动');
+ if(keeps.enabled)inner.note(innerContext(),(auto?'我':'我们')+({adopt:'收养了',feed:'喂了',stroke:'摸了摸'})[action]+kind+'。');
+});
+$('pet-open').onclick=()=>{setPhotoMode(true,false,false,true);pets.open();};
+$('pet-exit').onclick=()=>setPhotoMode(false);
 const atelier=studio(scene,renderer.domElement);
 const photoCapture=createPhotoCapture(renderer.domElement,atelier.compose);
 let originalView;
@@ -610,7 +619,7 @@ function restoreView(){
  $('shift-x').value=$('shift-y').value=0;
 }
 function setPhotoMode(on,edit=false,planting=false,fitting=false){
- if(!on)closet.close();
+ if(!on){closet.close();$('pet-tools').hidden=true;}
  $('plot-tools').hidden=!planting;
  photoMode=on;document.body.classList.toggle('photo-mode',on);keys.clear();
  $('photo-tools').hidden=!on||edit||planting||fitting;$('decor-tools').hidden=!on||!edit;
@@ -646,7 +655,7 @@ function frameSubject(){
   photoTarget.set(-Math.sin(angle),lift,-Math.cos(angle)).add(camera.position);
   camera.lookAt(photoTarget);
  }else{
-  photoTarget.copy(viewSubject.position);photoTarget.y+=.36;
+  photoTarget.copy(viewSubject.position);photoTarget.y+=$('pet-tools').hidden?.36:.02;
   camera.position.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)).multiplyScalar(distance).add(photoTarget);
   camera.lookAt(photoTarget);
  }
@@ -770,6 +779,14 @@ function updateLife(dt,chatting){
   return;
  }
  if(selectedModel==='rigged'&&!runMode&&!keys.has('shift')&&welcomeAt===Infinity){
+  if(controlsPanel.hidden&&$('companion-speech').hidden&&!drive&&!keys.size){
+   const care=pets.auto(dt,pet.position);
+   if(care){
+    speechPauseUntil=t+2.8;gesture='Nod';setAction('Nod',true);
+    if(dialogueEnabled)showSpeech(care,{offerReplies:false});
+    return;
+   }
+  }
   const waiting=keeps.enabled&&inner.data.plans.length?inner.due(innerContext()):null;
   if(dialogueEnabled&&(t>=nextInvitation||waiting&&waiting!==lastPromise)&&controlsPanel.hidden&&$('companion-speech').hidden&&!keys.size&&!drive){
    invite();return;
@@ -839,6 +856,7 @@ if(follow&&!portrait&&drive&&!blocked)desiredCenter.addScaledVector(heading,driv
 center.lerp(desiredCenter,1-Math.exp(-dt*(drive?7:4)));
 runPull=T.MathUtils.damp(runPull,moving&&isRunning&&follow&&!portrait&&!reduceMotion.matches ? .10 : 0,3,dt);
 const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){if(viewSubject)frameSubject();if(!$('wear-tools').hidden)fitOutfit();else if($('plot-tools').hidden)atelier.frame(camera);else beds.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());
+ if(!$('pet-tools').hidden)outdoors.friends.find(f=>f.root===viewSubject)?.update(0,pet.position,dt);
  const eventName=outdoors.update(photoMode&&viewSubject!=='sky'?0:dt,camera,pet.position,season,period,weather.state(),angle);
  if(eventName!==naturalEvent){
   if(viewSubject==='sky')$('photo-status').textContent=eventName||'晴夜等流星，雨停看彩虹';

@@ -1,4 +1,4 @@
-import {capture,parseSave,replace,describe,vault,newCode} from './save-data.js?rev=inner';
+import {capture,parseSave,replace,describe,vault,newCode} from './save-data.js?rev=pets';
 const $=id=>document.getElementById(id);
 const linkKey='violet-sync-device';
 function history(entry){
