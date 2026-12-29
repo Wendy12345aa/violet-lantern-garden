@@ -10,15 +10,23 @@ export function addVioletJewelry(model){
  if(index<0)return;
  // Tint only the light skin texels, before scene lighting and tone mapping.
  const cleanEye=cleanEyeLookup(skin.geometry);
+ const silk={value:new T.Vector4()};
  const expression={value:new T.Vector4()};
  const mat=skin.material,previous=mat.onBeforeCompile;
  mat.onBeforeCompile=shader=>{
   previous.call(mat,shader);
   shader.vertexShader='varying vec3 vPortrait;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vPortrait=position;');
+  shader.uniforms.silkTint=silk;
   shader.uniforms.cleanEye={value:cleanEye};
   shader.uniforms.violetExpression=expression;
-  shader.fragmentShader='uniform sampler2D cleanEye; uniform vec4 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  shader.fragmentShader='uniform vec4 silkTint; uniform sampler2D cleanEye; uniform vec4 violetExpression; varying vec3 vPortrait;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    vec3 face=vec3(abs(vPortrait.x),vPortrait.y,vPortrait.z);
+   // Restrict dye to cool purple fabric below the neckline in bind space.
+   vec3 dyeBase=diffuseColor.rgb;
+   float violetMask=smoothstep(.004,.032,dyeBase.b-dyeBase.g)*smoothstep(.001,.023,dyeBase.r-dyeBase.g);
+   violetMask*=(1.-smoothstep(1.25,1.34,face.y))*smoothstep(.013,.065,dyeBase.b);
+   float silkLight=dot(dyeBase,vec3(.23,.65,.12));
+   diffuseColor.rgb=mix(dyeBase,silkTint.rgb*silkLight,clamp(violetMask*silkTint.a,0.,1.));
    float repair=0.;
    if(vPortrait.x<0. && face.z>.092 && face.x<.17 && face.y>1.36 && face.y<1.54){
     vec2 delta=face.xy-vec2(.081,1.452);
@@ -87,6 +95,7 @@ export function addVioletJewelry(model){
   const path=new T.CatmullRomCurve3(points.map(v=>new T.Vector3(...v)));
   return place(parent,new T.TubeGeometry(path,12,r,5,false),mat,0,0,0);
  }
+ const lensStart=root.children.length;
  const lens=new T.Group();root.add(lens);lens.position.set(-.081,1.461,.222);lens.rotation.y=-.22;
  place(lens,new T.TorusGeometry(.059,.004,8,44),gold,0,0,0);
  place(lens,new T.TorusGeometry(.053,.0014,6,40),pale,0,0,.001);
@@ -98,6 +107,7 @@ export function addVioletJewelry(model){
  wire([[-.14,1.46,.209],[-.177,1.47,.17],[-.2,1.49,.093]],.0035);
  wire([[-.135,1.44,.21],[-.151,1.385,.2],[-.15,1.348,.19]],.0018);
  bead(root,amethyst,-.15,1.34,.19,.009,.018,.009);
+ const glasses=root.children.slice(lensStart),crownStart=root.children.length;
  function flower(x,y,z,r,angle){
   const cluster=new T.Group();root.add(cluster);cluster.position.set(x,y,z);cluster.rotation.set(-.38,angle,.32);
   for(let i=0;i<5;i++){
@@ -109,6 +119,7 @@ export function addVioletJewelry(model){
  wire([[-.176,1.713,.059],[-.093,1.765,.139],[.01,1.783,.108],[.136,1.748,.12],[.211,1.68,.087]],.004);
  flower(.151,1.742,.121,.043,.58);flower(.196,1.704,.113,.031,.72);
  flower(.103,1.764,.132,.023,.35);flower(-.154,1.735,.082,.027,-.62);
+ const crown=root.children.slice(crownStart),tasselStart=root.children.length;
  for(let i=0;i<2;i++){
   const x=.218+i*.033,y=1.526-i*.064,z=.104-i*.032;
   wire([[.185,1.71,.107],[x,1.662,z],[x,y,z]],.0023);
@@ -116,9 +127,26 @@ export function addVioletJewelry(model){
   bead(root,gold,x,y,z,.012,.015,.012);
   bead(root,i?jade:amethyst,x,y-.028,z,.012,.023,.012);
  }
+ const tassels=root.children.slice(tasselStart);
+ const earrings=new T.Group();root.add(earrings);earrings.visible=false;
+ for(const side of [-1,1]){
+  const x=side*.183;
+  wire([[x,1.422,.123],[x*1.03,1.39,.139],[x*1.035,1.339,.142]],.002,gold,earrings);
+  bead(earrings,pale,x*1.03,1.38,.14,.007);
+  bead(earrings,jade,x*1.035,1.326,.142,.012,.022,.012);
+ }
  let nextBlink=2.7,look=-100,voice=-100,duration=0;
  const ease=T.MathUtils.smoothstep;
  return {
+  dress({dye,gem,flower,fringe,lensColor,drops}){
+   silk.value.fromArray(dye);
+   jade.color.set(gem);jade.emissive.copy(jade.color).multiplyScalar(.18);
+   glass.color.set(lensColor||'#28c6ef');
+   for(const m of glasses)m.visible=!!lensColor;
+   for(const m of crown)m.visible=flower;
+   for(const m of tassels)m.visible=fringe;
+   earrings.visible=drops;
+  },
   notice(time){look=time;},
   speak(time,line){voice=time;duration=T.MathUtils.clamp(line.length*.14,1.2,4.2);},
   update(time){
