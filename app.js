@@ -1,4 +1,5 @@
 import {bindBook} from './journal-book.js?rev=letters';
+import {mountSaves} from './save-panel.js';
 import {bindBonds} from './bonds.js';
 import {keepsakes} from './keepsakes.js?rev=ink';
 import {rhythm,schedule} from './rhythm.js';
@@ -164,8 +165,9 @@ function updateRewardNotice(dt){
 const feedback=createRewardFeedback({onShow:showRewardNotice});
 let welcomeAt=Infinity,memoryListKey='',nextProgressRefresh=0;
 const progress=createCompanionProgress(dialogueStorage,{onReward:event=>feedback.reward(event),onUnlock:stage=>{feedback.unlock(stage);$('journal-open').textContent='同行手记 · 新故事';},onMemory:entry=>{feedback.memory(entry);$('journal-open').textContent='同行手记 · 新回忆';$('memory-notice').textContent='新回忆：'+entry.title;}});
-window.addEventListener('pagehide',()=>progress.save());
-document.addEventListener('visibilitychange',()=>{if(document.hidden)progress.save();});
+let replacingSave=false;
+window.addEventListener('pagehide',()=>{if(!replacingSave)progress.save();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!replacingSave)progress.save();});
 let companionState=progress.snapshot();
 function renderJournal(state=progress.snapshot()){
  dailyLife.render(lifeStatus());
@@ -365,6 +367,7 @@ function syncClock(){
 }
 setInterval(()=>{if(!document.hidden){syncClock();routine.mark();}},30000);
 document.addEventListener('visibilitychange',()=>{
+ if(replacingSave)return;
  if(document.hidden){routine.mark();return;}
  syncClock();
  if(routine.resume()>=1800000&&rigReady)welcomeAt=t+1;
@@ -589,6 +592,7 @@ function setPhotoMode(on,edit=false,planting=false,fitting=false){
   $(edit?'decor-place':'photo-exit').focus();
  }else{restoreView();atelier.close();$('controls-toggle')?.focus();}
 }
+mountSaves(dialogueStorage,()=>progress.save(),()=>setPhotoMode(true,false,true),()=>setPhotoMode(false),()=>{replacingSave=true;});
 $('recenter').onclick=()=>{restoreView();$('photo-status').textContent='';};
 $('find-animal').onclick=()=>{
  const subject=outdoors.friends[animalIndex++%outdoors.friends.length].root;
@@ -628,7 +632,7 @@ $('photo-save').onclick=async()=>{
  try{const shot=sceneContext(),blob=await photoCapture.request(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=photoFilename(season);link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('photo-status').textContent='照片已保存';let thumbnail;try{const bitmap=await createImageBitmap(blob),thumb=document.createElement('canvas');thumb.width=220;thumb.height=Math.round(220*bitmap.height/bitmap.width);thumb.getContext('2d').drawImage(bitmap,0,0,thumb.width,thumb.height);bitmap.close();thumbnail=thumb.toDataURL('image/jpeg',.7);}catch{}progress.photo(thumbnail);keeps.record('photo',shot);}
  catch{$('photo-status').textContent='保存失败，请重试';}finally{$('photo-save').disabled=false;}
 };
-document.addEventListener('keydown',event=>{if(photoMode&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setPhotoMode(false);}});
+document.addEventListener('keydown',event=>{if(photoMode&&!$('save-panel').open&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setPhotoMode(false);}});
 const canvas=renderer.domElement;
 let drive=0,runPull=0;
 const heading=new T.Vector3();
@@ -753,7 +757,7 @@ function updateLife(dt,chatting){
   if(!walkRecorded&&selectedModel==='rigged'&&!runMode){dailyLife.record('walk',period);walkRecorded=true;}
  }
 }
-function tick(){requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);atmosphereTime+=dt;if(!photoMode)t+=dt;const motionDt=photoMode?0:dt;const chatting=chat.open&&!photoMode;
+function tick(){if(replacingSave)return;requestAnimationFrame(tick);const dt=Math.min(clock.getDelta(),.05);atmosphereTime+=dt;if(!photoMode)t+=dt;const motionDt=photoMode?0:dt;const chatting=chat.open&&!photoMode;
 const blocked=chatting||photoMode||$('journal').open||document.hidden;
 if(blocked){keys.clear();input.clear();drive=0;}
 const {stick}=input;

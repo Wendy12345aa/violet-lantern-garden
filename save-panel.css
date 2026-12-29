@@ -1,0 +1,12 @@
+#save-panel{box-sizing:border-box;width:min(480px,94vw);max-height:88dvh;padding:18px 23px 10px;color:#50374b;background:#fff6e6;border:1px solid #fff9ed;border-radius:22px;box-shadow:0 5px #af8b88,0 20px 70px #25143066;font:14px/1.6 system-ui;overflow:auto}
+#save-panel::backdrop{background:#20132978;backdrop-filter:blur(4px)}
+#save-panel header{display:flex;align-items:center;justify-content:space-between;position:static;background:none}
+#save-panel :is(h2,h3){margin:0;font-family:serif;color:#603653}
+#save-panel section{border-top:1px solid #decab8;margin-top:10px;padding-top:12px}
+#save-panel p{margin:6px 0;color:#705c5d;font-size:13px}
+#save-panel :is(button,select,input){position:static;color:inherit;min-height:36px;padding:6px 11px;border-radius:12px;background:#efdfcd;border:none;font:inherit;margin:4px 0;max-width:100%;cursor:pointer}
+#save-panel :is(input,select){width:100%;box-sizing:border-box;background:#fffdfa;border:1px solid #d7bba5}
+#save-panel :is(#save-export,#save-create,#save-push){color:white;background:#734661}
+#save-panel #save-note{color:#66304a;background:#f7ebda;padding:8px;border-radius:10px;position:sticky;bottom:0}
+#save-panel [hidden]{display:none!important}
+#save-panel #save-delete{background:transparent;color:#933d45}
