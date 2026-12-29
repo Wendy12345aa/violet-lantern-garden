@@ -36,11 +36,11 @@ export function shadeViolet(model){
    float strand=(p.x+.42*p.z+.006*sin(p.z*72.+p.x*37.+p.y*8.)+.018*sin(13.*p.y+7.*p.x)+.032*sin(6.*p.y-9.*p.z))*635.;
    float detail=1.-smoothstep(1.,3.1,fwidth(strand));
    float grain=(sin(strand)+.5*sin(strand*.63+1.2))*detail;
-   float arc=n.y+.15*n.x+.029*grain;
+   float arc=n.y+.15*n.x+.029*grain+.052*sin(p.x*24.+p.y*9.)-.075*viewDir.x;
    float ribbon=1.-smoothstep(.02,.23,abs(arc-.36));
    float sheen=.22+.78*smoothstep(.02,.8,facing);
    vec3 glint=mix(vec3(.29,.22,.5),vec3(.64,.41,.39),lightLevel);
-   outgoingLight+=hair*glint*(.022+.089*ribbon*sheen+.006*grain+.057*edge)*(.45+.55*lightLevel);
+   outgoingLight+=hair*glint*(.024+.122*ribbon*sheen+.009*grain+.079*edge)*(.45+.55*lightLevel);
   }
   #include <opaque_fragment>`);
  };

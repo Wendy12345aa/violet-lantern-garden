@@ -3,7 +3,7 @@ import * as T from './three.module.js';
 import {bridge,deckHeight,stream,trails} from './garden-plan.js?rev=home';
 
 // Batch repeated stones, boards and shrubs. The garden stays fixed as meadow tiles recycle.
-export function createTrails(scene){
+export function createTrails(scene,reflection){
  const root=new T.Group();root.name='溪畔花径';scene.add(root);
  let seed=872;
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -63,6 +63,18 @@ export function createTrails(scene){
  const riverMat=new T.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:.45,color:'#ffffff'});
  riverMat.onBeforeCompile=shader=>{
   shader.uniforms.uStreamTime=clock;
+  if(reflection){
+   const {uReflection,uReflectionMatrix,uHasReflection}=reflection.uniforms;
+   Object.assign(shader.uniforms,{uReflection,uReflectionMatrix,uHasReflection});
+   shader.vertexShader='varying vec4 vMirror;uniform mat4 uReflectionMatrix;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvMirror=uReflectionMatrix*modelMatrix*vec4(transformed,1.);');
+   shader.fragmentShader='varying vec4 vMirror;uniform sampler2D uReflection;uniform float uHasReflection;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 lookup=vMirror.xy/max(.001,vMirror.w)+vec2(wave*.06,.002*streak);
+    vec2 border=min(lookup,1.-lookup);
+    float mask=uHasReflection*smoothstep(0.,.05,min(border.x,border.y))*(1.-smoothstep(.56,.98,bank));
+    vec3 reflectedBank=texture2D(uReflection,clamp(lookup,.001,.999)).rgb;
+    outgoingLight=mix(outgoingLight,reflectedBank,mask*.38);
+    #include <opaque_fragment>`);
+  }
   shader.vertexShader='varying vec2 vCreek;varying vec2 vBank;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCreek=uv;vBank=position.xz;');
   shader.fragmentShader='varying vec2 vCreek;varying vec2 vBank;uniform float uStreamTime;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    float radiusToLake=distance(vBank,vec2(9.,-7.));
@@ -77,7 +89,7 @@ export function createTrails(scene){
    diffuseColor.rgb*=water+vec3(.46,.53,.55)*(shimmer*.35+smoothstep(.92,.98,bank+wave)*.55);
   `);
  };
- const river=new T.Mesh(riverGeo,riverMat);river.renderOrder=1;river.receiveShadow=true;root.add(river);
+ const river=new T.Mesh(riverGeo,riverMat);river.renderOrder=1;river.receiveShadow=true;root.add(river);reflection?.connect(river);
  // Low arched footbridge, with matching walking height and brass-capped posts.
  const {x:bx,z:bz,half}=bridge;
  const height=z=>deckHeight(bx,z)||.045;

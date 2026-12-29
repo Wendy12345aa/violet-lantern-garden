@@ -1,7 +1,7 @@
 import {pavilionTrim,lakeside,treeTrim} from './landmark-detail.js';
 import {homeStops} from './home-plan.js';
 import * as T from './three.module.js';
-import {attachLakeReflection} from './lake-reflection.js';
+import {attachLakeReflection} from './lake-reflection.js?rev=silk';
 export const GARDEN_PLACES=[
  {id:'pavilion',name:'紫藤亭',verb:'坐下休息',x:-8,z:-8,radius:3.1,dock:[-7.99,0,-6.45],seat:[-7.99,0,-7.85],facing:0},
  {id:'lake',name:'月光湖',verb:'驻足赏景',x:9,z:-7,radius:4.6,dock:[9,0,-1.9],facing:Math.PI},
@@ -49,32 +49,45 @@ export function createGardenPlaces(scene){
  floral.castShadow=true;pavilion.add(floral);
  label(pavilion,'紫 藤 亭',4.45);
  const lake=groups.get('lake');cyl(lake,4.55,.08,mat('#9eaaa4'),0,.005,0,4.55,64);
- const waterUniforms={uTime:{value:0},uNight:{value:0},uWinter:{value:0},uDeep:{value:new T.Color('#344f48')},uShallow:{value:new T.Color('#778675')},uSky:{value:new T.Color('#b8c5c4')},uReflection:{value:null},uReflectionMatrix:{value:new T.Matrix4()},uHasReflection:{value:0}};
+ const waterUniforms={uRain:{value:0},uBreeze:{value:1},uSun:{value:new T.Vector3()},uTime:{value:0},uNight:{value:0},uWinter:{value:0},uDeep:{value:new T.Color('#344f48')},uShallow:{value:new T.Color('#778675')},uSky:{value:new T.Color('#b8c5c4')},uReflection:{value:null},uReflectionMatrix:{value:new T.Matrix4()},uHasReflection:{value:0}};
  const waterMaterial=new T.ShaderMaterial({uniforms:waterUniforms,transparent:true,vertexShader:`uniform mat4 uReflectionMatrix;varying vec4 vReflection;varying vec2 vUv;varying vec3 vWaterWorld;void main(){vUv=uv;vec4 world=modelMatrix*vec4(position,1.);vWaterWorld=world.xyz;vReflection=uReflectionMatrix*world;gl_Position=projectionMatrix*viewMatrix*world;}`,fragmentShader:`
- uniform sampler2D uReflection;uniform float uHasReflection;varying vec4 vReflection;uniform float uTime;uniform float uNight;uniform float uWinter;uniform vec3 uDeep;uniform vec3 uShallow;uniform vec3 uSky;varying vec2 vUv;varying vec3 vWaterWorld;
+ uniform float uRain,uBreeze;uniform vec3 uSun;uniform sampler2D uReflection;uniform float uHasReflection;varying vec4 vReflection;uniform float uTime;uniform float uNight;uniform float uWinter;uniform vec3 uDeep;uniform vec3 uShallow;uniform vec3 uSky;varying vec2 vUv;varying vec3 vWaterWorld;
  void main(){
    vec2 p=vUv-.5;float radius=length(p);
    float a=sin(vWaterWorld.x*3.6+vWaterWorld.z*1.3-uTime*.42);
    float b=sin(vWaterWorld.x*1.7-vWaterWorld.z*4.1+uTime*.31);
    float wave=a*.55+b*.45;
+   vec2 cell=vWaterWorld.xz*1.82;
+   vec2 seed=fract(sin(vec2(dot(floor(cell),vec2(17.1,59.4)),dot(floor(cell),vec2(33.6,8.3))))*15731.);
+   vec2 offset=fract(cell)-.5-(seed-.5)*.36;
+   float age=fract(uTime*1.34+seed.x);
+   float d=length(offset);
+   float ring=uRain*(1.-age)*sin((d-age*.29)*103.)*exp(-abs(d-age*.29)*46.);
+   vec2 slope=vec2(a,b)*(.46+.42*uBreeze)+ring*offset*8.;
+   slope+=.23*vec2(sin(cell.x*7.+uTime),cos(cell.y*8.-uTime));
    float bank=smoothstep(.29,.50,radius);
    vec3 color=mix(uDeep,uShallow,bank*.78);
    vec3 n=normalize(vec3(-.018*cos(vWaterWorld.x*3.6-uTime*.42),1.,-.014*cos(vWaterWorld.z*4.1+uTime*.31)));
-   vec3 view=normalize(cameraPosition-vWaterWorld);float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.);
+   n=normalize(n+vec3(slope.x,0.,slope.y)*.026);vec3 view=normalize(cameraPosition-vWaterWorld);float fresnel=pow(1.-clamp(dot(n,view),0.,1.),3.);
    color=mix(color,uSky,clamp(.06+fresnel*.32,0.,.40));
    color*=.88+wave*.018;
    float glint=pow(max(a*b,0.),18.);color+=uSky*glint*(.012+uNight*.025);
    color=mix(color,mix(uShallow,uSky,.4),uWinter*.48);
-   vec2 reflectionUV=vReflection.xy/max(vReflection.w,.0001)+vec2(a,b)*.0012;
+   vec2 reflectionUV=vReflection.xy/max(vReflection.w,.0001)+slope*.0028*(1.-uWinter*.77);
    float inView=step(0.,reflectionUV.x)*step(reflectionUV.x,1.)*step(0.,reflectionUV.y)*step(reflectionUV.y,1.);
    vec3 reflected=texture2D(uReflection,clamp(reflectionUV,.001,.999)).rgb;
-   color=mix(color,reflected,(.27+fresnel*.35)*(1.-uWinter*.65)*uHasReflection*inView);
+   // Keep the bright sky from bleaching the water near the horizon.
+   float skylight=smoothstep(.18,.78,dot(reflected,vec3(.21,.72,.07)));
+   reflected*=mix(vec3(1.),vec3(.39,.63,.62),skylight*(1.-uNight));
+   color=mix(color,reflected,(.34+fresnel*.38)*(1.-uWinter*.65)*uHasReflection*inView);
+   float shine=pow(max(0.,dot(reflect(-view,n),normalize(uSun))),210.);
+   color+=uSky*(shine*(1.-uRain)*.83+abs(ring)*.21+smoothstep(.464,.50,radius)*.08);
    gl_FragColor=vec4(color,.985);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
  }`});
  const water=mesh(lake,new T.CircleGeometry(4.35,64),waterMaterial,0,.07,0);water.rotation.x=-Math.PI/2;water.castShadow=false;
- attachLakeReflection(water,waterUniforms,{mobile:matchMedia('(max-width:650px)').matches});
+ const reflection=attachLakeReflection(water,waterUniforms,{mobile:matchMedia('(max-width:650px)').matches});
  const lilies=lakeside(lake);
  label(lake,'月 光 湖',1.8);
  const tree=groups.get('lantern');
@@ -167,8 +180,13 @@ export function createGardenPlaces(scene){
    const colors=on?['#142725','#3a4e48','#596875']:period==='dawn'?['#46564f','#7d877a','#c5b8bf']:period==='sunset'?['#4d5145','#8a8771','#c9ac94']:['#344f48','#778675','#b8c5c4'];
    for(const [i,key] of ['uDeep','uShallow','uSky'].entries())waterUniforms[key].value.set(colors[i]);
  }
- function update(seconds){waterUniforms.uTime.value=seconds;const glow=night||seconds<lanternUntil;lanternMat.emissiveIntensity=glow?1.15+.12*Math.sin(seconds*1.8):.22;const pulse=.96+.04*Math.sin(seconds*1.8);
+ function update(seconds,weather,sun){
+  reflection.advance();
+  waterUniforms.uRain.value=weather?.rain||0;
+  waterUniforms.uBreeze.value=weather?.wind||1;
+  if(sun)waterUniforms.uSun.value.subVectors(sun.position,sun.target.position).normalize();
+  waterUniforms.uTime.value=seconds;const glow=night||seconds<lanternUntil;lanternMat.emissiveIntensity=glow?1.15+.12*Math.sin(seconds*1.8):.22;const pulse=.96+.04*Math.sin(seconds*1.8);
   haloMat.opacity=glow?.82*pulse:0;haloMat.visible=glow;
   treeLight.intensity=glow?4.2*pulse:0;}
- return {fadePosts,places:GARDEN_PLACES,environment,update,lightLanterns(seconds){lanternUntil=seconds+18;},root};
+ return {reflection,fadePosts,places:GARDEN_PLACES,environment,update,lightLanterns(seconds){lanternUntil=seconds+18;},root};
 }

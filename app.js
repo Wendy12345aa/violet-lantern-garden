@@ -9,15 +9,17 @@ import {planters} from './planters.js';
 import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
-import {shadeViolet} from './violet-shading.js';
+import {attachSilk} from './silk-motion.js';
+let silkMotion;
+import {shadeViolet} from './violet-shading.js?rev=silk';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
 import {createDailyLife,thought,wishes} from './daily-life.js?rev=inner';
 import {createHome} from './garden-home.js?rev=close';
 import {nature} from './nature.js';
 import {createWildlife} from './wildlife.js?rev=blooms';
-import {createTrails} from './garden-trails.js?rev=craft';
+import {createTrails} from './garden-trails.js?rev=silk';
 import {deckHeight} from './garden-plan.js?rev=home';
-import {createLightCycle} from './light-cycle.js';
+import {createLightCycle} from './light-cycle.js?rev=silk';
 import {mountChat} from './garden-chat.js?rev=keeps';
 import {wardrobe} from './wardrobe.js';
 import {addVioletJewelry} from './violet-jewelry.js?rev=wardrobe';
@@ -36,7 +38,7 @@ import {stabilizeWristClips,bindLeftFingers,stabilizeFace} from './wrist-motion.
 import {createCharacter} from './character.js';
 import {GLTFLoader} from './GLTFLoader.js';
 import {createFlowerMeadow} from './flower-meadow.js?rev=book';
-import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=close';
+import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=silk';
 import {createRestPose} from './rest-pose.js?rev=home';
 import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=plots';
 import {seatPosition} from './seat-transition.js';
@@ -117,7 +119,7 @@ const flowers=createFlowerMeadow(scene,{mobile:matchMedia('(max-width:650px)').m
 const garden=createGardenPlaces(scene);
 const home=createHome(scene),seatOrigin=new T.Vector3(-8,.77,-7.85);
 let activeSeat=GARDEN_PLACES[0];
-const landscape=createTrails(scene);
+const landscape=createTrails(scene,garden.reflection);
 const outdoors=nature(scene,matchMedia('(max-width:650px)').matches);
 let viewSubject=null,animalIndex=0,naturalEvent='';
 const wildlife=createWildlife(scene,flowers,matchMedia('(max-width:650px)').matches);
@@ -340,7 +342,7 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   const model=gltf.scene;model.traverse(o=>{if(o.isMesh){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){material.color.set('#ffffff');}o.castShadow=true;o.receiveShadow=false;}});
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),scale=2.3/size.y;
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);riggedModel.add(model);model.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))speechHead=o;});naturalPose=createNaturalPose(model);conversationPose=createConversationPose(model);applyRestPose=createRestPose(model,{seatOrigin});
-  bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);closet.restore();shadeViolet(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);const clips=stabilizeWristClips(gltf.animations);fitNeck(model,clips);for(const clip of clips){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
+  bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);closet.restore();shadeViolet(model);silkMotion=attachSilk(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);const clips=stabilizeWristClips(gltf.animations);fitNeck(model,clips);for(const clip of clips){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
   skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;setTimeout(diaryClock,3000);welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
  finishArrival();
@@ -571,7 +573,7 @@ function updateVisit(dt,moving){
   if(label.textContent!==verb)label.textContent=verb;
  }
  if(!visit)$('place-hint').textContent=inside?'听风居':nearby?nearby.name:'紫藤亭 · 月光湖 · 灯笼树';
- landscape.update(t);garden.update(t);
+ landscape.update(t);garden.update(t,weather.state(),sun);
  $('speak').disabled=manualSpeechPending||!rigReady||selectedModel!=='rigged';$('goal-start').disabled=!rigReady||selectedModel!=='rigged';
  if(!document.hidden&&!$('journal').open&&!chat.open&&!photoMode&&rigReady&&t>=welcomeAt){welcomeAt=Infinity;const bond=progress.snapshot();if(dialogueEnabled)showSpeech(routine.greeting(gifts.vase.length?flowerName(gifts.vase.at(-1)):'',realtime)||keeps.greeting()||(bond.bond>=25?'老朋友，你来了。今天也一起走走吧。':bond.bond>=10?'你来了，和我一起走路越来越习惯了吧。':memory.greeting()));if((bond.waveUnlocked||realtime)&&!visit&&!seatingActive&&!gesture&&roam){gesture='Wave';setAction('Wave',true);speechPauseUntil=t+3.4;}}
  void dialogue.tick(dialogueContext(),{visible:$('companion-speech').hidden&&!document.hidden&&!photoMode&&!chat.open&&!visit?.place.line&&!visit?.place.habit&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
@@ -825,6 +827,7 @@ if(mixer&&selectedModel==='rigged'){applyRestPose?.reset?.();setAction(seatingAc
 if(!photoMode&&(chatting||t<speechPauseUntil)&&!seatingActive&&!(visit?.stage==='interact'&&visit.place.seat)){const desired=Math.atan2(camera.position.x-pet.position.x,camera.position.z-pet.position.z);pet.rotation.y+=Math.atan2(Math.sin(desired-pet.rotation.y),Math.cos(desired-pet.rotation.y))*Math.min(1,dt*2.8);}
 if(selectedModel==='rigged')naturalPose?.update(naturalPause);
 expressions?.update(t);
+if(selectedModel==='rigged')silkMotion?.(motionDt,pet.rotation.y,moving?(isRunning?1:.39):0,inside?.08:weather.state().wind,restAmount);
 if(selectedModel==='rigged')conversationPose?.update(t,motionDt,camera,pet.rotation.y,{moving,seated:seatingActive});
 if(!document.hidden&&!photoMode&&rigReady&&selectedModel==='rigged')progress.update(dt,{indoors:inside,activity:visit?.stage==='interact'?visit.place.id:null,moving,running:isRunning,resting:seatingActive&&restAmount>.8,quiet:t<quietUntil,weather:weather.state().current,...sceneContext()});
 if(t>=nextProgressRefresh){companionState=progress.snapshot();nextProgressRefresh=t+.5;renderJourneyHUD(companionState);if($('journal').open)renderJournal(companionState);}
@@ -843,6 +846,6 @@ const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFr
   $('find-sky').textContent=eventName||'望天空';
   $('photo-open').textContent=eventName?'拍照 · '+eventName:'拍照观景';
  }
- lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
+ lighting.update(camera,pet.position,weather.state(),t,deckHeight(pet.position.x,pet.position.z));}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();
