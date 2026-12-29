@@ -12,7 +12,13 @@ body.photo-mode #wear-tools input{width:16px;height:16px;margin:0}
 body.photo-mode #wear-tools #wear-save{color:white;background:#70476f;padding-inline:22px}
 #wear-status:empty{display:none}
 @media(max-width:520px){body.photo-mode #wear-tools{gap:7px 10px}body.photo-mode #wear-tools select{max-width:110px;padding:6px}}
-</style><link rel="stylesheet" href="./bonds.css"><link rel="stylesheet" href="./save-panel.css"><title>紫灯花海 · 3D 小宠物</title><style>
+</style><link rel="stylesheet" href="./bonds.css"><link rel="stylesheet" href="./save-panel.css"><style>
+#journal[open] #inner-plan button{background:#79526a;color:#fff6df;font:14px serif;border-radius:15px;padding:6px 12px;margin:5px;border:0}
+#journal #inner-plan h4{margin:16px 0 6px;border-top:1px solid #b9956a66;padding-top:14px}
+#journal #inner-plan div{font-size:14px}
+#journal #night-writing{width:16px;vertical-align:middle;accent-color:#724563}
+@media(max-width:760px){#journal[open] #book-marks{gap:1px}#journal[open] #book-marks button{font-size:clamp(10px,3.1vw,13px);min-width:0;padding-inline:0;letter-spacing:0}}
+</style><title>紫灯花海 · 3D 小宠物</title><style>
 *{box-sizing:border-box}body{margin:0;background:#10131e;color:#f5edf9;font:16px system-ui;overflow-x:hidden;overflow-y:auto;position:relative;min-height:700px}canvas{display:block;touch-action:none}header{position:absolute;top:30px;left:36px;pointer-events:none}header small{color:#d1af73;letter-spacing:.25em}h1{font-size:30px;font-weight:500;margin:8px 0}header p{color:#b2b2c7;margin:0;font-size:14px}.panel{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);width:min(94%,650px);background:#171b2de8;border:1px solid #b593d342;border-radius:22px;padding:18px 22px;backdrop-filter:blur(16px)}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.status{color:#d2b979;font-size:14px}.buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}.buttons button{white-space:nowrap;padding:10px 4px;font-size:15px}button{border:1px solid #756284;background:#30283f;color:#f5edf9;border-radius:11px;padding:10px 16px;font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#665080}select{font:inherit;color:#f5edf9;background:#30283f;border:1px solid #756284;border-radius:8px;padding:6px 8px;max-width:65%}.credit{font-size:13px;color:#aaa2b6;margin:8px 0 0}.credit a{color:#c7b3dd}.model-info{font-size:14px;color:#c2b9cc;margin:8px 0 0}button:focus-visible{outline:2px solid #f1d18f}.hint{font-size:14px;color:#b7b4ca;margin:12px 0 0}.tag{position:absolute;right:28px;top:30px;border:1px solid #62536f;border-radius:20px;padding:8px 12px;font-size:14px;color:#cfbddf}#error{position:absolute;top:40%;width:100%;text-align:center} @media(max-width:600px){header{left:20px;top:20px}h1{font-size:24px}.tag{display:none}.panel{bottom:14px;padding:15px}.buttons button{padding:10px 4px}}
 @media(min-width:800px){.buttons{grid-template-columns:repeat(6,minmax(0,1fr))}}.motions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid #b593d326}.motions button{padding:10px 2px;font-size:14px;white-space:nowrap}button:disabled{opacity:.4;cursor:default}@media(max-width:600px){.motions{grid-template-columns:repeat(3,minmax(0,1fr))}.row{align-items:flex-start}.status{max-width:34%;text-align:right}} header{color:#47324f;text-shadow:0 1px 18px #f6e7ed}header small{color:#947052}header p{color:#715979}.tag{color:#715978;border-color:#8d739b70;background:#f0e3e244}.panel{background:#251f37ed;border-color:#d4b9dc66;backdrop-filter:none}body{background:#cdbed4}@media(min-width:1100px){.panel{left:auto;right:24px;bottom:24px;transform:none;width:520px}.buttons button{font-size:14px}.motions button{font-size:13px}}
 /* Quiet game controls: typography and thin rules, no card / pill grid. */
@@ -248,4 +254,9 @@ const arrivalTimeout=setTimeout(()=>{
 <button id="mail-send" type="button">收一封 AI 私信</button>
 <small id="mail-note" role="status"></small>
 <small>点选后向 Gemini 发送场景、相识天数和羁绊阶段。开启长期记忆时会附上已记住的称呼、偏好和相关回忆，不发送聊天记录。</small>
-<div id="mail-list"></div></div></article></div><footer id="turns"><button id="page-back" aria-label="上一页">‹ 前页</button><span id="folio" aria-live="polite"></span><button id="page-next" aria-label="下一页">后页 ›</button></footer></dialog><script type="module" src="./app.js?rev=vault"></script></html>
+<div id="mail-list"></div></div></article><article class="leaf bond-sheet" data-leaf="inner" hidden><h3>紫灯的心事</h3><div class="leaf-body" id="inner-plan"></div></article>
+<article class="leaf bond-sheet" data-leaf="diary" hidden><h3>灯下日记</h3><div class="leaf-body">
+<div id="inner-pages"></div>
+<label><input type="checkbox" id="night-writing"> 睡前用 AI 整理日记</label>
+<small>每天最多一次，21 点后或次日回来时整理。只发送游戏事件和目标，不发送聊天记录。保留最近 180 个游玩日。</small>
+</div></article></div><footer id="turns"><button id="page-back" aria-label="上一页">‹ 前页</button><span id="folio" aria-live="polite"></span><button id="page-next" aria-label="下一页">后页 ›</button></footer></dialog><script type="module" src="./app.js?rev=inner"></script></html>

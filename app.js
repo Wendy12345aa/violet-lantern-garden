@@ -1,7 +1,8 @@
-import {bindBook} from './journal-book.js?rev=letters';
-import {mountSaves} from './save-panel.js';
+import {bindBook} from './journal-book.js?rev=inner';
+import {personality,bindInnerBook} from './violet-life.js';
+import {mountSaves} from './save-panel.js?rev=inner';
 import {bindBonds} from './bonds.js';
-import {keepsakes} from './keepsakes.js?rev=ink';
+import {keepsakes} from './keepsakes.js?rev=inner';
 import {rhythm,schedule} from './rhythm.js';
 import {collection,flowerName,drawBook,palettes} from './herbarium.js?rev=plots';
 import {planters} from './planters.js';
@@ -10,7 +11,7 @@ let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
 import {shadeViolet} from './violet-shading.js';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
-import {createDailyLife,thought,wishes} from './daily-life.js?rev=plots';
+import {createDailyLife,thought,wishes} from './daily-life.js?rev=inner';
 import {createHome} from './garden-home.js?rev=close';
 import {nature} from './nature.js';
 import {createWildlife} from './wildlife.js?rev=blooms';
@@ -64,7 +65,7 @@ function giveFlower(color){
  showControls(false);
   room?.arrange(gifts.vase);
   keeps.record('gift',sceneContext(),color);
-  routine.gift();progress.receiveFlower();dailyLife.record('gift',period,'手动');
+  if(keeps.enabled)inner.note(innerContext(),'收到了一朵'+flowerName(color)+'。');routine.gift();progress.receiveFlower();dailyLife.record('gift',period,'手动');
   companionState=progress.snapshot();
   const thanks=['这朵送给我呀？我把它插在书桌上了。','正好，给瓶里的花添个伴。','今晚读书，抬眼就能看见你送的花了。'];
   showSpeech(thanks[gifts.vase.length===1?0:1+Math.floor(Math.random()*2)],{offerReplies:false});
@@ -125,11 +126,23 @@ let visit=null,autoTour=false,tourIndex=0,restAmount=0,applyRestPose=null,seatin
 let dialogueStorage;try{dialogueStorage=localStorage;}catch{}
 const memory=createGardenMemory(dialogueStorage);
 const keeps=keepsakes(dialogueStorage);
+const inner=personality(dialogueStorage);
+const innerContext=()=>({season,period,rain:weather.state().current==='rain',shower:naturalEvent==='流星雨'});
+const renderInner=bindInnerBook(inner,()=>keeps.enabled,innerContext,id=>{
+ $('journal').close();showControls(false);cancelVisit();requestVisit(id);
+});
+function diaryClock(){
+ if(!keeps.enabled||replacingSave||document.hidden||!rigReady)return;
+ inner.note(innerContext());
+ void inner.evening(DIALOGUE_ENDPOINT,innerContext()).then(()=>{
+  if($('journal').open&&$('inner-pages').dataset.count!==String(inner.data.pages.filter(p=>p.ai).length))renderInner();
+ });
+}
 function refreshKeeps(){keeps.render(()=>chat.forget());}
-$('remember-on').onchange=e=>{keeps.toggle(e.target.checked);chat.forget();refreshKeeps();};
+$('remember-on').onchange=e=>{keeps.toggle(e.target.checked);inner.pause();renderInner();chat.forget();refreshKeeps();};
 $('forget-all').onclick=()=>{
- if(!confirm('清除紫灯私藏里的称呼、喜好和专属回忆？背包、花瓶和同行进度会保留。'))return;
- keeps.clear();chat.forget();refreshKeeps();
+ if(!confirm('清除紫灯私藏里的称呼、喜好、专属回忆、约定、兴趣进度和日记？背包、花瓶和同行进度会保留。'))return;
+ keeps.clear();inner.clear();renderInner();chat.forget();refreshKeeps();
 };
 const dailyLife=createDailyLife(dialogueStorage);
 const routine=rhythm(dialogueStorage,dailyLife);
@@ -203,7 +216,7 @@ const book=bindBook($('journal'));
 const usualJournal=$('journal-quick').textContent==='纪念笺'?'手记':$('journal-quick').textContent;
 function openBook(section=anniversaryWaiting?'mail':'life'){
  if(section==='mail'&&anniversaryWaiting){anniversaryWaiting=false;$('journal-quick').textContent=usualJournal;}
- refreshKeeps();bonds.render();renderJournal();$('journal-open').textContent='同行手记';
+ refreshKeeps();bonds.render();if(keeps.enabled)inner.note(innerContext());renderInner();renderJournal();$('journal-open').textContent='同行手记';
  $('journal').showModal();keys.clear();book.open(section);
 }
 $('journal-open').onclick=()=>openBook();
@@ -329,7 +342,7 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);riggedModel.add(model);model.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))speechHead=o;});naturalPose=createNaturalPose(model);conversationPose=createConversationPose(model);applyRestPose=createRestPose(model,{seatOrigin});
   bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);closet.restore();shadeViolet(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);const clips=stabilizeWristClips(gltf.animations);fitNeck(model,clips);for(const clip of clips){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
-  skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
+  skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;setTimeout(diaryClock,3000);welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
  finishArrival();
 },modelProgress,error=>{console.error('Rigged GLB load failed',error);rigFailed=true;finishArrival();});
 new GLTFLoader().load('./violet-blossom.glb',gltf=>{
@@ -359,6 +372,7 @@ const environmentQuery=new URLSearchParams(location.search);let savedSeason=envi
 try{savedSeason??=localStorage.getItem('violet-meadow-season');savedPeriod??=environmentQuery.has('night')?(environmentQuery.get('night')==='1'?'night':'day'):localStorage.getItem('violet-meadow-period')||(localStorage.getItem('violet-meadow-night')==='true'?'night':'auto');}catch{}
 chooseSeason(savedSeason||'spring');choosePeriod(savedPeriod||'auto');
 function syncClock(){
+ diaryClock();
  checkAnniversary();
  if(realtime&&!photoMode){
   const current=schedule(new Date()).period;
@@ -386,7 +400,16 @@ const chat=mountChat(DIALOGUE_ENDPOINT,dialogueContext,()=>{
 },line=>{
  conversationPose?.trigger(t);expressions?.speak(t,line);
  if(!visit&&!gesture)speechPauseUntil=t+3.2;
-},keeps);
+},{
+ get persistent(){return keeps.persistent;},
+ local(message,ctx){return (keeps.enabled&&inner.local(message,ctx))||keeps.local(message,ctx);},
+ enrich(message,ctx){
+  if(!keeps.enabled)return message;
+  const g=inner.goal(),plan=inner.data.plans[0];
+  const hint='【我正在'+g.hobby+'，想'+g.title+(plan?'。约定：'+inner.describe(plan):'')+'。只在相关时提及】';
+  return keeps.enrich(message.length+hint.length<=200?message+hint:message,ctx);
+ }
+});
 $('chat-memory').onclick=()=>{$('chat-close').click();openBook('keeps');};
 const quickItems=$('quick-items'),quickFold=$('quick-fold');
 for(const [id,label] of [['season','季节'],['night','时段'],['weather','天气']]){
@@ -517,6 +540,10 @@ function updateVisit(dt,moving){
  if(applyRestPose)applyRestPose(restAmount,offset);
  if(visit?.stage==='interact'&&!visit.logged&&(!visit.place.seat||restAmount>.98)){
   dailyLife.arrive(visit.place.id,period,visit.source,visit.place.habit);
+  if(keeps.enabled){
+   const thought=inner.arrive(visit.place.id,visit.source==='手动',innerContext());
+   if(thought&&dialogueEnabled)showSpeech(thought,{offerReplies:false});
+  }
   if(visit.source==='手动'){
    const place=visit.place.id;
    if(routine.complete(place)){
@@ -592,7 +619,7 @@ function setPhotoMode(on,edit=false,planting=false,fitting=false){
   $(edit?'decor-place':'photo-exit').focus();
  }else{restoreView();atelier.close();$('controls-toggle')?.focus();}
 }
-mountSaves(dialogueStorage,()=>progress.save(),()=>setPhotoMode(true,false,true),()=>setPhotoMode(false),()=>{replacingSave=true;});
+mountSaves(dialogueStorage,()=>progress.save(),()=>setPhotoMode(true,false,true),()=>setPhotoMode(false),()=>{inner.pause();replacingSave=true;});
 $('recenter').onclick=()=>{restoreView();$('photo-status').textContent='';};
 $('find-animal').onclick=()=>{
  const subject=outdoors.friends[animalIndex++%outdoors.friends.length].root;
@@ -629,7 +656,7 @@ $('photo-open').onclick=()=>setPhotoMode(true);$('photo-exit').onclick=()=>setPh
 $('photo-zoom').oninput=()=>distance=Number($('photo-zoom').value);
 $('photo-save').onclick=async()=>{
  $('photo-save').disabled=true;$('photo-status').textContent='';
- try{const shot=sceneContext(),blob=await photoCapture.request(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=photoFilename(season);link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('photo-status').textContent='照片已保存';let thumbnail;try{const bitmap=await createImageBitmap(blob),thumb=document.createElement('canvas');thumb.width=220;thumb.height=Math.round(220*bitmap.height/bitmap.width);thumb.getContext('2d').drawImage(bitmap,0,0,thumb.width,thumb.height);bitmap.close();thumbnail=thumb.toDataURL('image/jpeg',.7);}catch{}progress.photo(thumbnail);keeps.record('photo',shot);}
+ try{const shot=sceneContext(),blob=await photoCapture.request(),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=photoFilename(season);link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);$('photo-status').textContent='照片已保存';let thumbnail;try{const bitmap=await createImageBitmap(blob),thumb=document.createElement('canvas');thumb.width=220;thumb.height=Math.round(220*bitmap.height/bitmap.width);thumb.getContext('2d').drawImage(bitmap,0,0,thumb.width,thumb.height);bitmap.close();thumbnail=thumb.toDataURL('image/jpeg',.7);}catch{}progress.photo(thumbnail);if(keeps.enabled)inner.note(innerContext(),'我们留了一张照片。');keeps.record('photo',shot);}
  catch{$('photo-status').textContent='保存失败，请重试';}finally{$('photo-save').disabled=false;}
 };
 document.addEventListener('keydown',event=>{if(photoMode&&!$('save-panel').open&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();setPhotoMode(false);}});
@@ -701,18 +728,21 @@ function frameChat(dt,active){
  readingLight.target.position.copy(chatTarget);readingLight.intensity=.46*blend;
 }
 let lastPause=null,walkRecorded=false,nextInvitation=10,offeredWish=false;
-function lifeContext(){return {...companionState,season,period,routine:realtime?schedule(new Date()).event:null,weather:weather.state().current};}
+function lifeContext(){return {...companionState,personal:keeps.enabled?inner.goal().place:null,season,period,routine:realtime?schedule(new Date()).event:null,weather:weather.state().current};}
+let nextThought=65,lastIdea='',lastPromise;
 function invite(){
+ const promise=keeps.enabled&&inner.due(innerContext());
  const wish=routine.wish(),rain=weather.state().current==='rain',tired=companionState.energy<45;
- const ask=!offeredWish&&!wish.done&&!rain&&!tired;
- const id=rain||tired?'pavilion':ask?wish.place:realtime?schedule(new Date()).place:
+ const ask=!promise&&!offeredWish&&!wish.done&&!rain&&!tired;
+ const id=promise?promise.place:rain||tired?'pavilion':ask?wish.place:realtime?schedule(new Date()).place:
   ({dawn:'courtyard',day:'tea',sunset:'lake',night:'lantern'})[period];
- const line=rain?'一起去亭子里听听雨，好吗？':tired?'走得有点累了，陪我坐一会儿？':
+ const line=promise?'还记得我们的约定吗？'+inner.describe(promise).split(' · ')[1]+'，现在出发吗？':rain?'一起去亭子里听听雨，好吗？':tired?'走得有点累了，陪我坐一会儿？':
   ask?'今天想和你'+wish.title+'，好吗？':({
    courtyard:'陪我去院里看看新开的花吧？',tea:'茶还热着，要不要一起喝一杯？',
    lake:'一起去湖边看晚霞，好吗？',lantern:'陪我去点亮树上的灯笼吧？',
    swing:'想去荡秋千，你陪我去吗？',pavilion:'夜深了，去亭里坐坐好吗？'
   })[id];
+ if(promise)lastPromise=promise;
  if(ask)offeredWish=true;
  nextInvitation=t+180+Math.random()*60;
  showSpeech(line,{offerReplies:false});speechPauseUntil=t+11;
@@ -738,10 +768,16 @@ function updateLife(dt,chatting){
   return;
  }
  if(selectedModel==='rigged'&&!runMode&&!keys.has('shift')&&welcomeAt===Infinity){
-  if(dialogueEnabled&&t>=nextInvitation&&controlsPanel.hidden&&$('companion-speech').hidden&&!keys.size&&!drive){
+  const waiting=keeps.enabled&&inner.data.plans.length?inner.due(innerContext()):null;
+  if(dialogueEnabled&&(t>=nextInvitation||waiting&&waiting!==lastPromise)&&controlsPanel.hidden&&$('companion-speech').hidden&&!keys.size&&!drive){
    invite();return;
   }
   if(dialogueEnabled&&t>=nextInvitation&&t<23)return;
+  if(keeps.enabled&&dialogueEnabled&&t>=nextThought&&controlsPanel.hidden&&$('companion-speech').hidden&&!keys.size&&!drive){
+   nextThought=t+155+Math.random()*70;
+   const g=inner.goal();
+   if(lastIdea!==g.idea){lastIdea=g.idea;showSpeech(g.idea,{offerReplies:false});return;}
+  }
   const place=dailyLife.next(dt,GARDEN_PLACES,pet.position,lifeContext());
   if(place){
    naturalPauses.cancel(t);

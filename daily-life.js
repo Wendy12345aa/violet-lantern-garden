@@ -90,6 +90,10 @@ export function createDailyLife(storage,{random=Math.random,now=Date.now}={}){
   remaining-=dt;
   if(remaining>0)return null;
   remaining=32+random()*20;
+  if(state.personal&&state.weather!=='rain'&&state.energy>=45&&state.personal!==recent[0]&&random()<.46){
+   const destination=places.find(p=>p.id===state.personal);
+   if(destination)return destination;
+  }
   for(const habit of wishes(state)){
    const plan=habits[habit];
    if(!plan||entries.some(e=>e.habit===habit&&now()-e.at<600000))continue;

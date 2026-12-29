@@ -342,3 +342,6 @@ meadow-animals.js 生成两只兔子和一只庭院橘猫，靠近时停步侧�
 操作 → 存档与同步。save-data.js 仅导出花海白名单键，包括回忆缩略图、信件、背包花圃、家园、衣橱和设置，不包含配对码、台词缓存或另存到下载目录的原图。JSON 明文。save-panel.js 使用 IndexedDB violet-garden-history，启动 5 秒和游玩每 10 分钟滚动保留 5 份，另留最近 3 份替换前备份。导入或恢复本地会断开同步。清除网站数据会清空本机历史。
 同步默认关闭。创建后保管 64 位随机配对码，绝不提交 Git。新设备连接并载入。换机前旧设备先上传并关闭，另一端载入云端。每 2 分钟前台自动上传，打开和回到前台检查远端版本；冲突暂停，需手选版本，无自动合并。不要多标签同时玩。云端最后写入 180 天后清理。数据约 4MB 上限。
 独立 Worker violet-garden-saves，部署命令 npx wrangler deploy --config server/save.jsonc，和对话 Worker 分开。Web Crypto AES-GCM 加密，配对码仅在本地，派生访问令牌发给 Worker。禁止记录 Authorization。node tests/save.test.mjs 测试本地；加 --remote 仅用随机测试数据验证加密读写、冲突和删除。未实测两台浏览器及 IndexedDB 界面。
+
+### 第十五阶段 · 心事、约定与灯下日记
+手记新增心事、日记页。violet-life.js 记录四个循环兴趣项目与各三步目标，影响自主选点和主动分享。约定在聊天本地按活动、相对日期和场景条件识别（例「我们明晚一起去湖边」），最多五条；到期未完成保留到下一次符合时段，手动同行抵达才完成。日记为最近 180 个游玩日，本地记录，21 点后或次日回来尝试通过现有 /chat 整理，每个浏览器每天至多一次，不传聊天历史。记忆开关控制记录与提醒，日记页可另关 AI。清除私藏会清空目标进度、约定与日记。violet-personality-v1 进入 save-data 白名单，跨设备需各端使用新版。node tests/violet-life.test.mjs、daily-life、save 本地测试通过。未实测线上 AI 文本及手机手记布局。

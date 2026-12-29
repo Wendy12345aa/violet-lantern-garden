@@ -107,7 +107,7 @@ export function keepsakes(storage,now=Date.now){
   lastRecall=now();
   return (facts.name?facts.name+'，':'')+'还记得吗？'+past.line;
  }
- return {record,render,local,enrich,revisit,get persistent(){return persistent;},
+ return {record,render,local,enrich,revisit,get enabled(){return enabled;},get persistent(){return persistent;},
   toggle(on){enabled=on;save();},
   greeting(){return enabled&&facts.name?facts.name+'，你来了。今天想去哪儿走走？':'';},
   clear(){cards.length=0;for(const k of Object.keys(facts))delete facts[k];save();}

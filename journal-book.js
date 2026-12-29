@@ -4,7 +4,7 @@ export function bindBook(dialog){
  const narrow=matchMedia('(max-width:760px)');
  const step=()=>narrow.matches?1:2;
  let current=0,start;
- const tabs=['日常','私藏','回忆','相处','背包','花谱','羁绊','来信'].map((name,i)=>{
+ const tabs=['日常','私藏','回忆','相处','背包','花谱','羁绊','来信','心事','日记'].map((name,i)=>{
   const button=document.createElement('button');
   button.textContent=name;
   button.onclick=()=>turn(i);
