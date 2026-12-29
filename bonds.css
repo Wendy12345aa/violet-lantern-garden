@@ -1,0 +1,11 @@
+#journal[open] .bond-sheet .leaf-body{color:#513442;font:16px/1.8 Georgia,"Songti SC","STSong",serif}
+#journal .bond-sheet :is(label,small){display:block;font:13px/1.65 system-ui;color:#745550;margin:7px 0}
+#journal .bond-sheet :is(details,article){padding:10px 2px;border-top:1px solid #b087674d}
+#journal .bond-sheet summary{cursor:pointer;color:#734258;font-weight:600}
+#journal .bond-sheet p{white-space:pre-line;line-height:1.87;color:#49343a;margin:10px 0}
+#journal .bond-sheet #first-day{width:auto;max-width:100%;font:inherit;background:transparent;border:0;border-bottom:1px dotted #926554;color:inherit}
+#journal #mail-send{background:#75465a;color:#fff2db;border:0;padding:8px 18px;border-radius:18px;font:15px serif}
+#journal #mail-send:disabled{opacity:.72}
+#journal #mail-list article{background:#d6a96524;padding:12px}
+#journal #mail-list details small{text-align:right}
+@media(max-width:520px){#journal[open] #book-marks button{min-width:0;white-space:nowrap;font-size:clamp(10px,3.25vw,13px);padding-inline:0}}

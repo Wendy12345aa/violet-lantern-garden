@@ -1,4 +1,5 @@
-import {bindBook} from './journal-book.js';
+import {bindBook} from './journal-book.js?rev=letters';
+import {bindBonds} from './bonds.js';
 import {keepsakes} from './keepsakes.js?rev=ink';
 import {rhythm,schedule} from './rhythm.js';
 import {collection,flowerName,drawBook,palettes} from './herbarium.js?rev=plots';
@@ -162,7 +163,7 @@ function updateRewardNotice(dt){
 }
 const feedback=createRewardFeedback({onShow:showRewardNotice});
 let welcomeAt=Infinity,memoryListKey='',nextProgressRefresh=0;
-const progress=createCompanionProgress(dialogueStorage,{onReward:event=>feedback.reward(event),onUnlock:stage=>feedback.unlock(stage),onMemory:entry=>{feedback.memory(entry);$('journal-open').textContent='同行手记 · 新回忆';$('memory-notice').textContent='新回忆：'+entry.title;}});
+const progress=createCompanionProgress(dialogueStorage,{onReward:event=>feedback.reward(event),onUnlock:stage=>{feedback.unlock(stage);$('journal-open').textContent='同行手记 · 新故事';},onMemory:entry=>{feedback.memory(entry);$('journal-open').textContent='同行手记 · 新回忆';$('memory-notice').textContent='新回忆：'+entry.title;}});
 window.addEventListener('pagehide',()=>progress.save());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)progress.save();});
 let companionState=progress.snapshot();
@@ -186,9 +187,21 @@ function renderJournal(state=progress.snapshot()){
   const text=document.createElement('div'),title=document.createElement('strong'),caption=document.createElement('p'),date=document.createElement('time');title.textContent=entry.title;caption.textContent=entry.text;date.dateTime=new Date(entry.at).toISOString();date.textContent=new Date(entry.at).toLocaleDateString();text.append(title,caption,date);item.append(text);$('memory-list').append(item);
  }}
 }
+const bonds=bindBonds(dialogueStorage,progress,keeps,DIALOGUE_ENDPOINT,sceneContext);
+let anniversaryWaiting=false;
+function checkAnniversary(){
+ if(bonds.celebrate()){
+  anniversaryWaiting=true;
+  $('journal-open').textContent='同行手记 · 纪念笺';
+  $('journal-quick').textContent='纪念笺';
+ }
+}
+checkAnniversary();
 const book=bindBook($('journal'));
-function openBook(section='life'){
- refreshKeeps();renderJournal();$('journal-open').textContent='同行手记';
+const usualJournal=$('journal-quick').textContent==='纪念笺'?'手记':$('journal-quick').textContent;
+function openBook(section=anniversaryWaiting?'mail':'life'){
+ if(section==='mail'&&anniversaryWaiting){anniversaryWaiting=false;$('journal-quick').textContent=usualJournal;}
+ refreshKeeps();bonds.render();renderJournal();$('journal-open').textContent='同行手记';
  $('journal').showModal();keys.clear();book.open(section);
 }
 $('journal-open').onclick=()=>openBook();
@@ -344,6 +357,7 @@ const environmentQuery=new URLSearchParams(location.search);let savedSeason=envi
 try{savedSeason??=localStorage.getItem('violet-meadow-season');savedPeriod??=environmentQuery.has('night')?(environmentQuery.get('night')==='1'?'night':'day'):localStorage.getItem('violet-meadow-period')||(localStorage.getItem('violet-meadow-night')==='true'?'night':'auto');}catch{}
 chooseSeason(savedSeason||'spring');choosePeriod(savedPeriod||'auto');
 function syncClock(){
+ checkAnniversary();
  if(realtime&&!photoMode){
   const current=schedule(new Date()).period;
   if(period!==current){period=current;applyEnvironment();}
