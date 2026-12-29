@@ -10,6 +10,7 @@ import {shadeViolet} from './violet-shading.js';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
 import {createDailyLife,thought,wishes} from './daily-life.js?rev=plots';
 import {createHome} from './garden-home.js?rev=close';
+import {nature} from './nature.js';
 import {createWildlife} from './wildlife.js?rev=blooms';
 import {createTrails} from './garden-trails.js?rev=craft';
 import {deckHeight} from './garden-plan.js?rev=home';
@@ -113,6 +114,8 @@ const garden=createGardenPlaces(scene);
 const home=createHome(scene),seatOrigin=new T.Vector3(-8,.77,-7.85);
 let activeSeat=GARDEN_PLACES[0];
 const landscape=createTrails(scene);
+const outdoors=nature(scene,matchMedia('(max-width:650px)').matches);
+let viewSubject=null,animalIndex=0,naturalEvent='';
 const wildlife=createWildlife(scene,flowers,matchMedia('(max-width:650px)').matches);
 const weather=createGardenWeather(scene,{mobile:matchMedia('(max-width:650px)').matches,onChange:()=>{}});
 let visit=null,autoTour=false,tourIndex=0,restAmount=0,applyRestPose=null,seatingActive=false,pendingVisit=null,pendingMove=null;
@@ -535,6 +538,8 @@ const atelier=studio(scene,renderer.domElement);
 const photoCapture=createPhotoCapture(renderer.domElement,atelier.compose);
 let originalView;
 function restoreView(){
+ viewSubject=null;
+ camera.zoom=1;camera.updateProjectionMatrix();
  [angle,elevation,distance]=originalView;
  $('photo-zoom').value=distance;
  $('shift-x').value=$('shift-y').value=0;
@@ -544,12 +549,41 @@ function setPhotoMode(on,edit=false,planting=false){
  photoMode=on;document.body.classList.toggle('photo-mode',on);keys.clear();
  $('photo-tools').hidden=!on||edit||planting;$('decor-tools').hidden=!on||!edit;
  if(on){
-  originalView=[angle,elevation,distance];showControls(false);$('companion-speech').hidden=true;
+  originalView=[angle,elevation,distance];
+  $('find-animal').hidden=$('find-sky').hidden=inside;showControls(false);$('companion-speech').hidden=true;
   $('photo-status').textContent='';restoreView();if(planting)return;atelier.begin(inside,edit);
   $(edit?'decor-place':'photo-exit').focus();
  }else{restoreView();atelier.close();$('controls-toggle')?.focus();}
 }
-$('recenter').onclick=restoreView;
+$('recenter').onclick=()=>{restoreView();$('photo-status').textContent='';};
+$('find-animal').onclick=()=>{
+ const subject=outdoors.friends[animalIndex++%outdoors.friends.length].root;
+ camera.zoom=1;camera.updateProjectionMatrix();
+ viewSubject=subject;angle=subject.rotation.y+.24;elevation=.19;distance=3.1;
+ $('shift-x').value=$('shift-y').value=0;
+ $('photo-status').textContent=subject.name;
+};
+$('find-sky').onclick=()=>{
+ viewSubject='sky';elevation=.08;distance=6;
+ $('shift-x').value=$('shift-y').value=0;
+ if(['雨后彩虹','流星雨'].includes(naturalEvent))angle=outdoors.yaw;
+ $('photo-status').textContent=naturalEvent||'晴夜等流星，雨停看彩虹';
+};
+const photoTarget=new T.Vector3();
+function frameSubject(){
+ if(viewSubject==='sky'){
+  camera.position.copy(pet.position);camera.position.y+=2.25;
+  const lift=.28-elevation;
+  const zoom=T.MathUtils.clamp(6/distance,.67,2);
+  if(zoom!==camera.zoom){camera.zoom=zoom;camera.updateProjectionMatrix();}
+  photoTarget.set(-Math.sin(angle),lift,-Math.cos(angle)).add(camera.position);
+  camera.lookAt(photoTarget);
+ }else{
+  photoTarget.copy(viewSubject.position);photoTarget.y+=.36;
+  camera.position.set(Math.sin(angle)*Math.cos(elevation),Math.sin(elevation),Math.cos(angle)*Math.cos(elevation)).multiplyScalar(distance).add(photoTarget);
+  camera.lookAt(photoTarget);
+ }
+}
 $('decor-open').onclick=()=>setPhotoMode(true,true);
 $('decor-save').onclick=()=>{if(atelier.save())setPhotoMode(false);};
 $('decor-cancel').onclick=()=>setPhotoMode(false);
@@ -727,6 +761,14 @@ const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,po
 if(follow&&!portrait&&drive&&!blocked)desiredCenter.addScaledVector(heading,drive*.32);
 center.lerp(desiredCenter,1-Math.exp(-dt*(drive?7:4)));
 runPull=T.MathUtils.damp(runPull,moving&&isRunning&&follow&&!portrait&&!reduceMotion.matches ? .10 : 0,3,dt);
-const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){if($('plot-tools').hidden)atelier.frame(camera);else beds.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
+const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){if(viewSubject)frameSubject();if($('plot-tools').hidden)atelier.frame(camera);else beds.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());
+ const eventName=outdoors.update(photoMode&&viewSubject!=='sky'?0:dt,camera,pet.position,season,period,weather.state(),angle);
+ if(eventName!==naturalEvent){
+  if(viewSubject==='sky')$('photo-status').textContent=eventName||'晴夜等流星，雨停看彩虹';
+  naturalEvent=eventName;
+  $('find-sky').textContent=eventName||'望天空';
+  $('photo-open').textContent=eventName?'拍照 · '+eventName:'拍照观景';
+ }
+ lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();
