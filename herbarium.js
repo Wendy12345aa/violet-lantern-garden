@@ -20,12 +20,16 @@ export function collection(storage){
   if(counts[c]||Array.isArray(old.seen)&&old.seen.includes(c))seen.add(c);
  }
  if(valid(old.hand)){counts[old.hand]=1;seen.add(old.hand);}
+ const plots=Array.from({length:3},(_,i)=>{
+  const p=old.plots?.[i];
+  return flora.includes(p?.color)&&Number.isFinite(p.start)?p:null;
+ });
  let saved=true;
  function save(){
-  try{storage.setItem(key,JSON.stringify({counts,vase,seen:[...seen]}));saved=true;}
+  try{storage.setItem(key,JSON.stringify({plots,counts,vase,seen:[...seen]}));saved=true;}
   catch{saved=false;}
  }
- return {vase,counts,seen,get saved(){return saved;},
+ return {plots,save,vase,counts,seen,get saved(){return saved;},
   get total(){return Object.values(counts).reduce((a,b)=>a+b,0);},
   pick(c){
    if(!flora.includes(c))return false;

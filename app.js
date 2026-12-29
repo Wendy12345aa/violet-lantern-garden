@@ -1,13 +1,14 @@
 import {bindBook} from './journal-book.js';
 import {keepsakes} from './keepsakes.js?rev=ink';
 import {rhythm,schedule} from './rhythm.js';
-import {collection,flowerName,drawBook,palettes} from './herbarium.js';
+import {collection,flowerName,drawBook,palettes} from './herbarium.js?rev=plots';
+import {planters} from './planters.js';
 import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
 import {fitNeck} from './neck-fit.js';
 import {shadeViolet} from './violet-shading.js';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
-import {createDailyLife,thought,wishes} from './daily-life.js?rev=rhythm';
+import {createDailyLife,thought,wishes} from './daily-life.js?rev=plots';
 import {createHome} from './garden-home.js?rev=close';
 import {createWildlife} from './wildlife.js?rev=blooms';
 import {createTrails} from './garden-trails.js?rev=craft';
@@ -32,7 +33,7 @@ import {GLTFLoader} from './GLTFLoader.js';
 import {createFlowerMeadow} from './flower-meadow.js?rev=book';
 import {createGardenPlaces,GARDEN_PLACES} from './garden-places.js?rev=close';
 import {createRestPose} from './rest-pose.js?rev=home';
-import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=home';
+import {keepOutsideLake,keepOutsideGarden,planGardenRoute} from './navigation.js?rev=plots';
 import {seatPosition} from './seat-transition.js';
 import {createSeasonMusic} from './season-music.js?rev=shared-context';
 import {createConversationPose,replyChoices} from './conversation.js?rev=soft-turn';
@@ -527,6 +528,9 @@ function updateVisit(dt,moving){
  void dialogue.tick(dialogueContext(),{visible:$('companion-speech').hidden&&!document.hidden&&!photoMode&&!chat.open&&!visit?.place.line&&!visit?.place.habit&&t>=quietUntil,ready:rigReady&&selectedModel==='rigged'});
 }
 
+const beds=planters(scene,gifts,displayGifts,id=>dailyLife.record(id,period,'手动'));
+$('plot-open').onclick=()=>{setPhotoMode(true,false,true);beds.open(season);};
+$('plot-exit').onclick=()=>setPhotoMode(false);
 const atelier=studio(scene,renderer.domElement);
 const photoCapture=createPhotoCapture(renderer.domElement,atelier.compose);
 let originalView;
@@ -535,12 +539,13 @@ function restoreView(){
  $('photo-zoom').value=distance;
  $('shift-x').value=$('shift-y').value=0;
 }
-function setPhotoMode(on,edit=false){
+function setPhotoMode(on,edit=false,planting=false){
+ $('plot-tools').hidden=!planting;
  photoMode=on;document.body.classList.toggle('photo-mode',on);keys.clear();
- $('photo-tools').hidden=!on||edit;$('decor-tools').hidden=!on||!edit;
+ $('photo-tools').hidden=!on||edit||planting;$('decor-tools').hidden=!on||!edit;
  if(on){
   originalView=[angle,elevation,distance];showControls(false);$('companion-speech').hidden=true;
-  $('photo-status').textContent='';restoreView();atelier.begin(inside,edit);
+  $('photo-status').textContent='';restoreView();if(planting)return;atelier.begin(inside,edit);
   $(edit?'decor-place':'photo-exit').focus();
  }else{restoreView();atelier.close();$('controls-toggle')?.focus();}
 }
@@ -722,6 +727,6 @@ const desiredCenter=follow||portrait?pet.position.clone().add(new T.Vector3(0,po
 if(follow&&!portrait&&drive&&!blocked)desiredCenter.addScaledVector(heading,drive*.32);
 center.lerp(desiredCenter,1-Math.exp(-dt*(drive?7:4)));
 runPull=T.MathUtils.damp(runPull,moving&&isRunning&&follow&&!portrait&&!reduceMotion.matches ? .10 : 0,3,dt);
-const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){atelier.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
+const cameraDistance=inside?Math.min(7,distance*cameraFraming):distance*cameraFraming*(1+runPull);camera.position.set(center.x+Math.sin(angle)*Math.cos(elevation)*cameraDistance,center.y+Math.sin(elevation)*cameraDistance,center.z+Math.cos(angle)*Math.cos(elevation)*cameraDistance);camera.lookAt(center);frameChat(dt,chatting);if(photoMode){if($('plot-tools').hidden)atelier.frame(camera);else beds.frame(camera);$('photo-zoom').value=distance;}garden.fadePosts(camera.position,pet.position,dt);camera.updateMatrixWorld();positionSpeech();updateRewardNotice(dt);positionPrompt();if(!inside){weather.update(pet.position,atmosphereTime,dt);flowers.setWind(weather.state().wind);}ambientSound.update({moving:!document.hidden&&!photoMode&&moving,running:isRunning,season,...weather.state(),weather:weather.state().current});if(!inside){flowers.update(pet.position,t,center);wildlife.update(t,motionDt,pet.position,season,period,weather.state());lighting.update(camera,pet.position,weather.state());}else room.update(camera,pet.position,period);renderer.render(inside?room.scene:scene,camera);photoCapture.captureFrame();}
 void startMusic(true);void startAmbient(true);
 tick();

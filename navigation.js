@@ -1,6 +1,6 @@
 import {banks} from './garden-plan.js?rev=home';
 import {homeBounds} from './home-plan.js';
-const barriers=[...banks,...homeBounds];
+const barriers=[...banks,...homeBounds,{left:-17.02,right:-13.88,back:7.43,front:8.81}];
 // Walkable shoreline includes a small character clearance beyond the stones.
 export const LAKE_OBSTACLE={x:9,z:-7,radius:4.88};
 export const BENCH_OBSTACLE={x:-8,z:-7.85,radius:1.2};

@@ -1,6 +1,6 @@
 const key='violet-life-log-v1';
 const periods={dawn:'清晨',day:'白昼',sunset:'晚霞',night:'夜晚'};
-const actions={
+const actions={harvest:'和你一起收下花圃里盛开的花',
  morning:'起床推开窗，去院里看晨露',garden:'给窗边的花换了水',reading:'泡了一杯茶，在窗下读书',
  evening:'沿湖边散步看晚霞',lamps:'点起窗灯，等你回来',sleep:'收好书卷，熄灯休息',present:'送给你一朵当季花',
 gift:'把你送的花插进青瓷瓶',room:'走进听风居',
