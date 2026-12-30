@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {collection,flora} from '../herbarium.js';
+import {workshop,favorite} from '../workshop.js';
+import {createCompanionProgress} from '../companion-progress.js';
+const data=new Map(),store={getItem:k=>data.get(k),setItem:(k,v)=>data.set(k,v)};
+const bag=collection(store),shop=workshop(bag);
+for(let i=0;i<6;i++){bag.pick(flora[i]);shop.gather('flower');}
+assert(!shop.craft(3));assert.equal(bag.total,6);
+assert(shop.craft(0,flora[5]));assert(!bag.counts[flora[5]]);
+assert(shop.craft(1));assert(shop.craft(2));assert(shop.craft(3));assert.equal(bag.total,0);
+assert(!shop.craft(0));assert.equal(bag.seen.size,6);
+const restored=collection(store),after=workshop(restored);
+assert(after.present(2));assert(!after.present(2));assert.equal(restored.vase.length,3);
+assert(after.present(3));assert(collection(store).workshop.wear);
+assert.equal(after.gather('lake'),'玉石');
+assert.equal(favorite('试调花茶','summer','day'),0);
+const progress=createCompanionProgress(store);
+progress.receiveHandmade(true);assert.equal(progress.snapshot().bond,3);
+progress.receiveHandmade(true);assert.equal(progress.snapshot().bond,3);
+console.log('Recipes, stock, favorite gifts, vase, accessory and cooldown OK');

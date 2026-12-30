@@ -1,5 +1,5 @@
 const rewardPlaces=['pavilion','lake','lantern','cottage','courtyard','swing','tea'];
-const storedRewards=new Set(['reply','walk',...rewardPlaces.map(id=>'place:'+id)]);
+const storedRewards=new Set(['handmade','reply','walk',...rewardPlaces.map(id=>'place:'+id)]);
 const KEY='violet-companion-progress-v1',CAP=12;
 export const BOND_STAGES=[{at:0,name:'初识'},{at:10,name:'熟悉'},{at:25,name:'亲近'},{at:50,name:'知己'},{at:80,name:'相伴'}];
 export const MEMORY_DEFINITIONS={
@@ -19,6 +19,11 @@ export function createCompanionProgress(storage,{now=Date.now,onMemory=()=>{},on
  function reward(key,points,cooldown=0){newDay();if(data.rewards[key]!=null&&now()-data.rewards[key]<cooldown)return 0;data.rewards[key]=now();const before=data.bond,gained=Math.min(points,CAP-data.earned,100-data.bond);data.bond+=gained;data.earned+=gained;save();if(gained>0)onReward({reason:key,points:gained,bond:data.bond});for(const stage of BOND_STAGES)if(before<stage.at&&data.bond>=stage.at)onUnlock({...stage});return gained;}
  function collect(id,photo){if(!MEMORY_DEFINITIONS[id])return false;const existing=data.memories.find(m=>m.id===id);if(existing){if(photo&&!existing.photo){existing.photo=photo;save();}return false;}const entry={id,at:now(),...(photo?{photo}:{})};data.memories.push(entry);reward('memory:'+id,2);save();onMemory({...entry,...MEMORY_DEFINITIONS[id]});return true;}
  return {
+  receiveHandmade(favorite){
+   joy=favorite?150:65;
+   data.mood=clamp(data.mood+(favorite?12:5),0,100);
+   reward('handmade',favorite?3:1,600000);save();
+  },
   receiveFlower(){
    joy=100;
    data.mood=Math.max(86,data.mood);

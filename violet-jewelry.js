@@ -128,16 +128,28 @@ export function addVioletJewelry(model){
   bead(root,i?jade:amethyst,x,y-.028,z,.012,.023,.012);
  }
  const tassels=root.children.slice(tasselStart);
- const earrings=new T.Group();root.add(earrings);earrings.visible=false;
+ const earrings=new T.Group();earrings.name='Violet earrings';root.add(earrings);earrings.visible=false;
  for(const side of [-1,1]){
   const x=side*.183;
   wire([[x,1.422,.123],[x*1.03,1.39,.139],[x*1.035,1.339,.142]],.002,gold,earrings);
   bead(earrings,pale,x*1.03,1.38,.14,.007);
   bead(earrings,jade,x*1.035,1.326,.142,.012,.022,.012);
  }
+ const pin=new T.Group();pin.name='Crafted magnolia';root.add(pin);pin.visible=false;
+ pin.position.set(-.208,1.685,.132);pin.rotation.set(-.22,-.42,.39);
+ wire([[-.096,.052,0],[0,0,0],[.083,-.04,0]],.004,gold,pin);
+ const porcelain=new T.MeshStandardMaterial({color:'#ffede0',roughness:.34});
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3;
+  bead(pin,porcelain,.029*Math.cos(a),.029*Math.sin(a),.01,.032,.014,.012).rotation.z=a;
+ }
+ bead(pin,gold,0,0,.021,.015);
+ wire([[0,0,0],[-.02,-.044,.011],[-.036,-.083,.018]],.002,pale,pin);
+ bead(pin,jade,-.036,-.093,.018,.012,.023,.012);
  let nextBlink=2.7,look=-100,voice=-100,duration=0;
  const ease=T.MathUtils.smoothstep;
  return {
+  wearPin(show){pin.visible=show;},
   dress({dye,gem,flower,fringe,lensColor,drops}){
    silk.value.fromArray(dye);
    jade.color.set(gem);jade.emissive.copy(jade.color).multiplyScalar(.18);

@@ -1,3 +1,4 @@
+import {workshopState} from './workshop.js';
 export const palettes={
  spring:['#eab7d1','#caa7df','#eccee2','#f6e4ec','#bfa5e2','#dabeea'],
  summer:['#fff4cb','#f2cf64','#fff9eb','#eedc8a','#f5e7b2','#ffffff'],
@@ -24,12 +25,13 @@ export function collection(storage){
   const p=old.plots?.[i];
   return flora.includes(p?.color)&&Number.isFinite(p.start)?p:null;
  });
+ const workshop=workshopState(old.workshop,flora);
  let saved=true;
  function save(){
-  try{storage.setItem(key,JSON.stringify({plots,counts,vase,seen:[...seen]}));saved=true;}
+  try{storage.setItem(key,JSON.stringify({workshop,plots,counts,vase,seen:[...seen]}));saved=true;}
   catch{saved=false;}
  }
- return {plots,save,vase,counts,seen,get saved(){return saved;},
+ return {workshop,plots,save,vase,counts,seen,get saved(){return saved;},
   get total(){return Object.values(counts).reduce((a,b)=>a+b,0);},
   pick(c){
    if(!flora.includes(c))return false;

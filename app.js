@@ -1,10 +1,11 @@
+import {bindWorkshop,favorite,recipes} from './workshop.js';
 import {bindBook} from './journal-book.js?rev=inner';
 import {personality,bindInnerBook} from './violet-life.js';
 import {mountSaves} from './save-panel.js?rev=pets';
 import {bindBonds} from './bonds.js';
 import {keepsakes} from './keepsakes.js?rev=inner';
 import {rhythm,schedule} from './rhythm.js';
-import {collection,flowerName,drawBook,palettes} from './herbarium.js?rev=plots';
+import {collection,flowerName,drawBook,palettes} from './herbarium.js?rev=crafting';
 import {planters} from './planters.js';
 import {createRoom,roomBounds} from './cottage-room.js?rev=blooms';
 let room=null,inside=false,outdoorView;
@@ -13,7 +14,7 @@ import {attachSilk} from './silk-motion.js';
 let silkMotion;
 import {shadeViolet} from './violet-shading.js?rev=silk';
 import {steering,nearbyPlace,touchControls} from './exploration.js?rev=close';
-import {createDailyLife,thought,wishes} from './daily-life.js?rev=pets';
+import {createDailyLife,thought,wishes} from './daily-life.js?rev=crafting';
 import {createHome} from './garden-home.js?rev=close';
 import {nature} from './nature.js?rev=pets';
 import {companionPanel} from './pets.js';
@@ -23,11 +24,11 @@ import {deckHeight} from './garden-plan.js?rev=home';
 import {createLightCycle} from './light-cycle.js?rev=silk';
 import {mountChat} from './garden-chat.js?rev=keeps';
 import {wardrobe} from './wardrobe.js';
-import {addVioletJewelry} from './violet-jewelry.js?rev=wardrobe';
+import {addVioletJewelry} from './violet-jewelry.js?rev=crafting';
 import * as T from './three.module.js';
 import {buildDialogueContext} from './dialogue-context.js';
 import {currentJourneyGoal,createRewardFeedback,invitationText} from './journey-goals.js';
-import {createCompanionProgress} from './companion-progress.js?rev=habits';
+import {createCompanionProgress} from './companion-progress.js?rev=crafting';
 import {createNaturalPauses,createNaturalPose} from './natural-pauses.js';
 import {createAmbientSound} from './ambient-sound.js';
 import {createGardenMemory} from './garden-memory.js?rev=home';
@@ -80,11 +81,11 @@ flowerButton.onclick=()=>{
  const bloom=flowers.pick(pet.position);
  if(!bloom){showSpeech('这里够不到花，再往花丛里走几步吧。',{offerReplies:false,pause:false});return;}
  nextPick=t+.55;
- const first=gifts.pick(bloom.color);
+ const first=gifts.pick(bloom.color),supply=craft.gather('flower');
  wildlife.stir(bloom,t);
  flowerButton.style.setProperty('--petal',bloom.color);
  displayGifts();
- showSpeech((first?'花笺里添了一朵':'又采到一朵')+flowerName(bloom.color)+'。',{offerReplies:false});
+ showSpeech((first?'花笺里添了一朵':'又采到一朵')+flowerName(bloom.color)+'，还收到了'+supply+'。',{offerReplies:false});
 };
 bagButton.onclick=()=>openBook('bag');
 const controlsPanel=$('meadow-controls'),controlsToggle=$('controls-toggle');
@@ -215,11 +216,31 @@ function checkAnniversary(){
  }
 }
 checkAnniversary();
+function preferredGift(){return favorite(keeps.enabled?inner.goal().hobby:'',season,period);}
+const craft=bindWorkshop(gifts,flowerName,preferredGift,i=>{
+ displayGifts();dailyLife.record('craft',period,'手动');
+ if(keeps.enabled)inner.note(innerContext(),'我们做了'+recipes[i].name+'。');
+},i=>{
+ if(!rigReady||selectedModel!=='rigged'||seatingActive||visit||chat.open||photoMode){
+  $('craft-result').textContent='等紫灯忙完再送吧，礼物还放在背包里。';return;
+ }
+ if(!craft.present(i))return;
+ const loved=preferredGift()===i;
+ progress.receiveHandmade(loved);
+ dailyLife.record('handmade',period,'手动');
+ if(keeps.enabled)inner.note(innerContext(),'收到亲手做的'+recipes[i].name+(loved?'，正是我最喜欢的。':'。'));
+ if(i===2){room?.arrange(gifts.vase);routine.gift();}
+ if(i===3)expressions?.wearPin(true);
+ $('journal').close();showControls(false);displayGifts();
+ expressions?.notice(t);
+ showSpeech((loved?'你记得我喜欢这个呀！':'')+recipes[i].reply,{offerReplies:false});
+},show=>expressions?.wearPin(show));
+$('craft-open').onclick=()=>{showControls(false);$('workshop').open=true;openBook('bag');};
 const book=bindBook($('journal'));
 const usualJournal=$('journal-quick').textContent==='纪念笺'?'手记':$('journal-quick').textContent;
 function openBook(section=anniversaryWaiting?'mail':'life'){
  if(section==='mail'&&anniversaryWaiting){anniversaryWaiting=false;$('journal-quick').textContent=usualJournal;}
- refreshKeeps();bonds.render();if(keeps.enabled)inner.note(innerContext());renderInner();renderJournal();$('journal-open').textContent='同行手记';
+ refreshKeeps();craft.render();bonds.render();if(keeps.enabled)inner.note(innerContext());renderInner();renderJournal();$('journal-open').textContent='同行手记';
  $('journal').showModal();keys.clear();book.open(section);
 }
 $('journal-open').onclick=()=>openBook();
@@ -343,7 +364,7 @@ new GLTFLoader().load('./violet-blossom-textured-eyefix.glb',gltf=>{
   const model=gltf.scene;model.traverse(o=>{if(o.isMesh){const materials=Array.isArray(o.material)?o.material:[o.material];for(const material of materials){material.color.set('#ffffff');}o.castShadow=true;o.receiveShadow=false;}});
   const box=new T.Box3().setFromObject(model),size=box.getSize(new T.Vector3()),mid=box.getCenter(new T.Vector3()),scale=2.3/size.y;
   model.scale.setScalar(scale);model.position.set(-mid.x*scale,-box.min.y*scale,-mid.z*scale);riggedModel.add(model);model.traverse(o=>{if(o.isBone&&/Head$/.test(o.name))speechHead=o;});naturalPose=createNaturalPose(model);conversationPose=createConversationPose(model);applyRestPose=createRestPose(model,{seatOrigin});
-  bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);closet.restore();shadeViolet(model);silkMotion=attachSilk(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);const clips=stabilizeWristClips(gltf.animations);fitNeck(model,clips);for(const clip of clips){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
+  bindLeftFingers(model);stabilizeFace(model);expressions=addVioletJewelry(model);closet.restore();expressions?.wearPin(gifts.workshop.wear);shadeViolet(model);silkMotion=attachSilk(model);runSpeed=gltf.asset.extras?.running_speed_world||1.27;mixer=new T.AnimationMixer(model);const clips=stabilizeWristClips(gltf.animations);fitNeck(model,clips);for(const clip of clips){for(const track of clip.tracks){if(/Hips\.position$/.test(track.name)){const parsed=T.PropertyBinding.parseTrackName(track.name),bone=model.getObjectByName(parsed.nodeName);if(bone)for(let i=0;i<track.values.length;i+=3){track.values[i]=bone.position.x;track.values[i+2]=bone.position.z;}}}actions.set(clip.name,mixer.clipAction(clip));}
   mixer.addEventListener('finished',event=>{if(event.action===activeAction)gesture=null;});
   skeletonHelper=new T.SkeletonHelper(model);skeletonHelper.material.depthTest=false;skeletonHelper.material.transparent=true;skeletonHelper.material.opacity=.9;skeletonHelper.renderOrder=20;scene.add(skeletonHelper);rigReady=true;setTimeout(diaryClock,3000);welcomeAt=t+2;selectModel();const entryPlace=GARDEN_PLACES.find(p=>p.id===new URLSearchParams(location.search).get('place'));if(entryPlace){pet.position.set(...entryPlace.dock);pet.rotation.y=entryPlace.facing;target.copy(pet.position);center.copy(pet.position).add(new T.Vector3(0,1.15,0));viewAnchor.copy(center);}
  finishArrival();
@@ -549,6 +570,8 @@ function updateVisit(dt,moving){
   }
   if(visit.source==='手动'){
    const place=visit.place.id;
+   const found=craft.gather(place);
+   if(found)$('bag-help').textContent='上次互动采得：'+found+' ×1';
    if(routine.complete(place)){
     const colors=palettes[season],color=colors[Math.floor(Math.random()*colors.length)];
     gifts.pick(color);displayGifts();dailyLife.record('present',period,'同行');

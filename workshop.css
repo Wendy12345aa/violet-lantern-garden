@@ -1,0 +1,13 @@
+#journal #workshop{border-block:1px dashed #b58c6c88;padding:10px 0;color:#5c384c;font:14px/1.65 system-ui}
+#journal #workshop summary{cursor:pointer;font:bold 16px/1.6 serif}
+#journal #workshop :is(small,span){font:13px/1.5 system-ui;color:#74544a}
+#journal #workshop p{margin:6px 0;line-height:1.6}
+#journal #craft-stock{margin:10px 0 4px;padding:7px 10px;background:#e6ceac70;border-radius:7px}
+#workshop .craft-row{display:flex;gap:6px;margin-top:10px}
+#journal #workshop :is(select,button){max-width:100%;height:auto;border:1px solid #ab826850;background:#fff9ec;color:#624052;cursor:pointer;border-radius:12px;padding:7px;font:14px system-ui;margin:3px 0}
+#journal #workshop select{min-width:0;flex:1}
+#journal #workshop #craft-make{display:block;margin:9px 0;color:#fff8e8;background:#754864;padding-inline:22px}
+#journal #workshop #craft-make:disabled{opacity:.55;cursor:default}
+#journal #craft-favorite{border-top:1px dashed #b58c6c88;padding-top:9px}
+#journal #workshop #craft-result{color:#486544}
+#craft-items{display:flex;flex-wrap:wrap;gap:4px}
